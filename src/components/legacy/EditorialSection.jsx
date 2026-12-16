@@ -81,9 +81,10 @@ export default function EditorialSection() {
             </p>
 
             {!isJoined ? (
-              <form onSubmit={handleJoin} className="space-y-2.5">
+              <form data-nexus-form="azraq-signup" onSubmit={handleJoin} className="space-y-2.5">
                 <input
                   type="text"
+                  data-nexus-contact="true"
                   placeholder="Enter phone (017...) or email"
                   value={emailOrPhone}
                   onChange={(e) => setEmailOrPhone(e.target.value)}

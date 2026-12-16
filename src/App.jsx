@@ -11,6 +11,7 @@ import {
   ProductGrid,
   PromotionalBannersSection,
   RecentlyViewedSection,
+  EditorialCtaSection,
   BrandValuePanel,
   StatsRibbon,
   StoreArchitectureSection,
@@ -215,6 +216,7 @@ function StorefrontContent() {
 
                     {/* Browsing History (Active only when history exists) */}
                     <RecentlyViewedSection />
+                    <EditorialCtaSection />
 
                     {/* Section E: Bottom Trust Ribbon (Compact horizontal glass strip) */}
                     <BrandValuePanel />

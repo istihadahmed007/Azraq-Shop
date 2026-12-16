@@ -1,3 +1,4 @@
+import { contactField } from '../services/nexus.js';
 import React, { useState } from 'react';
 import { ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
@@ -9,7 +10,7 @@ export default function EditorialCtaSection() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!inputVal.trim()) {
+    if (!contactField(inputVal.trim())) {
       showToast('Please enter your mobile or email', 'error');
       return;
     }
@@ -45,10 +46,11 @@ export default function EditorialCtaSection() {
 
           <div className="lg:col-span-5 flex flex-col gap-3">
             {!subscribed ? (
-              <form onSubmit={handleSubmit} className="space-y-2.5">
+              <form data-nexus-form="azraq-signup" onSubmit={handleSubmit} className="space-y-2.5">
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
+                    data-nexus-contact="true"
                     placeholder="Enter phone (017...) or email"
                     value={inputVal}
                     onChange={(e) => setInputVal(e.target.value)}
