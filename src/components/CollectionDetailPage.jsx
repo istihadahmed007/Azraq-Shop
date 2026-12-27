@@ -10,6 +10,7 @@ import {
 import { useShop } from '../context/ShopContext';
 import ProductCard from './common/ProductCard';
 import ProductImage from './common/ProductImage';
+import { getCategoryStudioImage } from '../data/categoryVisuals';
 
 /**
  * AZRAQ Shop — Collection Detail Page (Futuristic Glass Edition)
@@ -211,14 +212,11 @@ export default function CollectionDetailPage() {
             </div>
           </div>
 
-          <div className="relative w-32 h-32 sm:w-44 sm:h-44 rounded-[22px] bg-white border border-[#ECE9F6] shrink-0 overflow-hidden shadow-xs">
-            <ProductImage
-              src={activeCollection.cover_image || activeCollection.image_url || activeCollection.fallback_image}
+          <div className="relative w-32 h-32 sm:w-44 sm:h-44 rounded-[22px] bg-white border border-[#ECE9F6] shrink-0 overflow-hidden shadow-xs flex items-center justify-center p-2">
+            <img
+              src={getCategoryStudioImage(activeCollection)}
               alt={activeCollection.name}
-              fit="cover"
-              aspectRatio="auto"
-              containerClassName="!absolute !inset-0 !w-full !h-full !rounded-none !border-0 !bg-transparent"
-              className="w-full h-full object-cover object-center"
+              className="w-full h-full object-contain"
             />
           </div>
         </div>
