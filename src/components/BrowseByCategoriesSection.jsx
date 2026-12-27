@@ -1,21 +1,20 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { CATEGORY_VISUALS, getCategoryStudioImage } from '../data/categoryVisuals';
 
 /**
- * AZRAQ Store — "Featured categories" (All 17 Studio Category Cards)
+ * AZRAQ Store — Compact Single-Line Category Rail (All 17 Studio Category Cards)
  *
- * Displays EVERY active category in `collections.json` as a cohesive,
- * studio-illustrated Fabrid card (#F6F4FE surface, circular ↗ arrow turning
- * electric violet on hover/active, seamlessly feathered studio artwork,
- * exact live product count, and direct link to /collection/:slug).
+ * Displays all 17 active categories with their studio artwork in one clean,
+ * compact horizontal scrollable row with smooth left/right navigation controls
+ * so the landing page stays crisp, airy, and immediately scannable.
  */
 export default function BrowseByCategoriesSection() {
   const { collections = [], products = [], navigateTo, t } = useShop();
   const [hoveredSlug, setHoveredSlug] = useState(null);
+  const railRef = useRef(null);
 
-  // Build ordered studio cards for ALL active collections (top 4 featured first, then all others by product count)
   const categoryCards = useMemo(() => {
     const liveCountByName = new Map();
     for (const p of products) {
@@ -65,8 +64,6 @@ export default function BrowseByCategoriesSection() {
         slug: col.slug,
         titleEn: meta.titleEn || col.name,
         titleBn: meta.titleBn || col.name,
-        descEn: meta.descEn || col.description_en || 'Curated verified everyday products.',
-        descBn: meta.descBn || col.description_bn || 'যাচাইকৃত আসল পণ্যের কালেকশন।',
         image: getCategoryStudioImage(col),
         count,
         isDefaultHighlight: Boolean(meta.isDefaultHighlight)
@@ -74,39 +71,61 @@ export default function BrowseByCategoriesSection() {
     });
   }, [collections, products]);
 
+  const scrollRail = (direction) => {
+    if (!railRef.current) return;
+    const distance = direction === 'left' ? -460 : 460;
+    railRef.current.scrollBy({ left: distance, behavior: 'smooth' });
+  };
+
   return (
-    <section id="shop-by-category" className="w-full select-none space-y-6">
-      {/* Section Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="text-2xl sm:text-[28px] font-bold tracking-[-0.03em] text-[#111114] leading-tight">
-              {t('Shop by category', 'সকল ক্যাটাগরি')}
-            </h2>
-            <span className="text-[11px] font-semibold text-[#7C3AED] bg-[#F6F4FE] px-2.5 py-0.5 rounded-full tabular-nums">
-              {categoryCards.length} {t('Departments', 'টি বিভাগ')}
-            </span>
-          </div>
-          <p className="text-xs sm:text-[13px] text-zinc-500 mt-1">
-            {t(
-              'Explore every department — tap any card to browse its complete product catalog.',
-              'যেকোনো ক্যাটাগরি কার্ডে ক্লিক করে সেই বিভাগের সম্পূর্ণ প্রোডাক্ট লিস্ট দেখুন।'
-            )}
-          </p>
+    <section id="shop-by-category" className="w-full select-none space-y-4">
+      {/* Compact Header with Inline Scroll Controls & View All Link */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-[-0.03em] text-[#111114] leading-tight truncate">
+            {t('Shop by category', 'সকল ক্যাটাগরি')}
+          </h2>
+          <span className="hidden sm:inline-flex text-[11px] font-semibold text-[#7C3AED] bg-[#F6F4FE] px-2.5 py-0.5 rounded-full tabular-nums shrink-0">
+            {categoryCards.length}
+          </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigateTo('collections')}
-          className="self-start sm:self-auto inline-flex items-center gap-1.5 text-xs font-semibold text-[#111114] hover:text-[#7C3AED] transition-colors cursor-pointer group"
-        >
-          <span>{t('Check All Categories', 'সব কালেকশন ডিরেক্টরি')}</span>
-          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5 mr-1">
+            <button
+              type="button"
+              onClick={() => scrollRail('left')}
+              aria-label="Scroll categories left"
+              className="w-8 h-8 rounded-full bg-[#F6F4FE] hover:bg-[#7C3AED] text-[#111114] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollRail('right')}
+              aria-label="Scroll categories right"
+              className="w-8 h-8 rounded-full bg-[#F6F4FE] hover:bg-[#7C3AED] text-[#111114] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigateTo('collections')}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#111114] hover:text-[#7C3AED] transition-colors cursor-pointer group"
+          >
+            <span>{t('View All', 'সব দেখুন')}</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+          </button>
+        </div>
       </div>
 
-      {/* Cohesive Studio Cards Grid for ALL Active Categories */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
+      {/* Single-Line Compact Horizontal Studio Cards Rail */}
+      <div
+        ref={railRef}
+        className="flex items-stretch gap-3 overflow-x-auto no-scrollbar scroll-smooth snap-x py-1 px-0.5"
+      >
         {categoryCards.map((cat, idx) => {
           const isHighlighted =
             hoveredSlug === cat.slug || (!hoveredSlug && cat.isDefaultHighlight);
@@ -118,51 +137,43 @@ export default function BrowseByCategoriesSection() {
               onMouseEnter={() => setHoveredSlug(cat.slug)}
               onMouseLeave={() => setHoveredSlug(null)}
               onClick={() => navigateTo('collection-detail', cat.slug)}
-              className="group relative bg-[#F6F4FE] rounded-[22px] p-4 sm:p-5 min-h-[220px] sm:min-h-[260px] flex flex-col items-center justify-between text-center overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_16px_34px_-12px_rgba(124,58,237,0.18)] border border-transparent hover:border-[#DDD6FE] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7C3AED]"
+              title={`${t(cat.titleEn, cat.titleBn)} (${cat.count})`}
+              className="group relative w-[118px] sm:w-[136px] lg:w-[146px] shrink-0 snap-start bg-[#F6F4FE] hover:bg-[#EFEBFB] rounded-[18px] p-2.5 sm:p-3 flex flex-col items-center justify-between text-center overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_22px_-8px_rgba(124,58,237,0.18)] border border-transparent hover:border-[#DDD6FE] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7C3AED]"
             >
-              {/* Top-Left Product Count Pill */}
-              <span className="absolute top-3.5 left-3.5 z-10 px-2.5 py-0.5 rounded-full bg-white/85 text-[10px] font-bold text-[#7C3AED] tabular-nums shadow-2xs">
-                {cat.count} {t('items', 'টি')}
-              </span>
+              {/* Top Row: Compact Count & Tiny Arrow */}
+              <div className="w-full flex items-center justify-between gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-white/90 text-[10px] font-bold text-[#7C3AED] tabular-nums leading-none">
+                  {cat.count}
+                </span>
+                <span
+                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                    isHighlighted
+                      ? 'bg-[#7C3AED] text-white'
+                      : 'bg-[#EDE9FE] text-[#111114] group-hover:bg-[#7C3AED] group-hover:text-white'
+                  }`}
+                >
+                  <ArrowUpRight className="w-3 h-3" />
+                </span>
+              </div>
 
-              {/* Top-Right Circular Diagonal Arrow (turns electric violet on active/hover) */}
-              <span
-                className={`absolute top-3.5 right-3.5 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 ${
-                  isHighlighted
-                    ? 'bg-[#7C3AED] text-white shadow-[0_6px_16px_-2px_rgba(124,58,237,0.45)]'
-                    : 'bg-[#EDE9FE]/95 text-[#111114] group-hover:bg-[#7C3AED] group-hover:text-white'
-                }`}
-              >
-                <ArrowUpRight className="w-4 h-4" />
-              </span>
-
-              {/* Studio Category Artwork (seamlessly feathered into #F6F4FE surface) */}
-              <div className="w-full flex-1 flex items-center justify-center pt-5 pb-1">
+              {/* Compact Feathered Studio Artwork */}
+              <div className="w-full flex items-center justify-center py-1.5">
                 <img
                   src={cat.image}
                   alt={t(cat.titleEn, cat.titleBn)}
-                  loading={idx < 8 ? 'eager' : 'lazy'}
+                  loading={idx < 9 ? 'eager' : 'lazy'}
                   style={{
                     WebkitMaskImage: 'radial-gradient(circle at center, black 60%, transparent 97%)',
                     maskImage: 'radial-gradient(circle at center, black 60%, transparent 97%)'
                   }}
-                  className="w-32 h-32 sm:w-40 sm:h-40 lg:w-44 lg:h-44 object-contain brightness-[1.02] group-hover:scale-105 transition-transform duration-300"
+                  className="w-16 h-16 sm:w-20 sm:h-20 object-contain brightness-[1.02] group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
 
-              {/* Bottom Title + Contextual Description */}
-              <div className="relative z-10 w-full space-y-1 pt-1">
-                <h3 className="text-xs sm:text-[15px] font-bold text-[#111114] group-hover:text-[#7C3AED] transition-colors tracking-[-0.02em] line-clamp-1">
-                  {t(cat.titleEn, cat.titleBn)}
-                </h3>
-                <p
-                  className={`text-[11px] leading-snug text-zinc-500 max-w-[200px] mx-auto line-clamp-2 transition-opacity duration-200 ${
-                    isHighlighted ? 'opacity-100' : 'opacity-80 sm:opacity-0 sm:group-hover:opacity-100 hidden sm:block'
-                  }`}
-                >
-                  {t(cat.descEn, cat.descBn)}
-                </p>
-              </div>
+              {/* Crisp 1-Line Category Title */}
+              <h3 className="w-full text-[11px] sm:text-xs font-bold text-[#111114] group-hover:text-[#7C3AED] transition-colors tracking-[-0.015em] line-clamp-1 pt-0.5">
+                {t(cat.titleEn, cat.titleBn)}
+              </h3>
             </button>
           );
         })}
