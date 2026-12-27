@@ -19,6 +19,7 @@ echo json_encode([
         'dynamic_checkout_ready' => $config['has_api_key'],
         'key_source' => $config['key_source'],
         'env_files_found' => $config['env_files_found'],
+        'app_folder' => $config['app_folder'],
         'has_database' => false,
         'total_real_transactions' => count($txns),
         'total_real_orders' => count($orders),

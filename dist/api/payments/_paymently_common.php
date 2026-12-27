@@ -110,9 +110,22 @@ function azraq_load_all_env_cache() {
             }
             $curr = dirname($curr);
         }
+        // Hostinger subdomain fallback: if running under domains/azraq.azraqtrips.com/public_html,
+        // also check sibling domains/azraqtrips.com/public_html in case .env was placed in main domain root
+        $domainsDir = dirname(dirname($docRoot));
+        foreach ([
+            $domainsDir . '/azraqtrips.com/public_html',
+            $domainsDir . '/azraqtrips.com',
+            $domainsDir . '/azraq.azraqtrips.com/public_html',
+            $domainsDir . '/azraq.azraqtrips.com',
+        ] as $siblingDir) {
+            if ($siblingDir && !in_array($siblingDir, $dirs, true)) {
+                $dirs[] = $siblingDir;
+            }
+        }
     }
 
-    $filenames = ['.env', '.env.local', '.env.production', '.env.txt', 'paymently.env'];
+    $filenames = ['.env', '.env.local', '.env.production', '.env.txt', 'env', 'env.txt', 'paymently.env'];
     foreach ($dirs as $dir) {
         foreach ($filenames as $fname) {
             $candidate = $dir . '/' . $fname;
@@ -128,9 +141,17 @@ function azraq_load_all_env_cache() {
         }
     }
 
+    // Safe non-sensitive relative label (last 2 segments of DOCUMENT_ROOT only, never exposing username)
+    $safeFolderLabel = '';
+    if ($docRoot !== '') {
+        $parts = array_values(array_filter(explode('/', $docRoot)));
+        $safeFolderLabel = implode('/', array_slice($parts, -2));
+    }
+
     $cache = [
         'vars' => $vars,
         'files_found' => $filesFound,
+        'app_folder' => $safeFolderLabel,
     ];
     return $cache;
 }
@@ -203,6 +224,7 @@ function azraq_load_paymently_config() {
         'has_api_key' => strlen($apiKey) > 5,
         'key_source' => $keySource,
         'env_files_found' => $envMeta['files_found'],
+        'app_folder' => $envMeta['app_folder'] ?? '',
         'base_url' => $baseUrl,
         'default_payment_url' => $defaultPaymentUrl,
         'app_base_url' => $appBaseUrl,
