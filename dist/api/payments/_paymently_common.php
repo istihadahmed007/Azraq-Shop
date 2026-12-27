@@ -202,6 +202,32 @@ function azraq_get_env_value($key, $default = '', &$sourceOut = null) {
         }
     }
 
+    // Also check server-only runtime PHP config generated during Hostinger build (if present)
+    static $runtimePhpVars = null;
+    if ($runtimePhpVars === null) {
+        $runtimePhpVars = [];
+        $rtFile = __DIR__ . '/_paymently_runtime_env.php';
+        if (@is_file($rtFile) && @is_readable($rtFile)) {
+            $rtData = @include $rtFile;
+            if (is_array($rtData)) {
+                foreach ($rtData as $rk => $rv) {
+                    if (is_string($rk) && is_scalar($rv) && trim((string)$rv) !== '') {
+                        $runtimePhpVars[strtoupper(trim($rk))] = trim((string)$rv);
+                    }
+                }
+            }
+        }
+    }
+    foreach ($keysToTry as $k) {
+        $upper = strtoupper($k);
+        foreach ([$upper, 'VITE_' . $upper] as $candidateKey) {
+            if (isset($runtimePhpVars[$candidateKey]) && $runtimePhpVars[$candidateKey] !== '') {
+                $sourceOut = 'runtime_config';
+                return $runtimePhpVars[$candidateKey];
+            }
+        }
+    }
+
     $loaded = azraq_load_all_env_cache();
     foreach ($keysToTry as $k) {
         $upper = strtoupper($k);

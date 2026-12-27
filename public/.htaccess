@@ -1,6 +1,6 @@
 # AZRAQ Shop - Hostinger Apache / LiteSpeed Configuration
 # Protect environment secret files from public HTTP access
-<FilesMatch "(^\.env|\.env\.|paymently\.env)">
+<FilesMatch "(^\.env|\.env\.|paymently\.env|^_paymently_.*\.php$)">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>

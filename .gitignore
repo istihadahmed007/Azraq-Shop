@@ -12,6 +12,7 @@ build/
 .env.development.local
 .env.test.local
 .env.production.local
+*_paymently_runtime_env.php
 
 # Logs
 npm-debug.log*
