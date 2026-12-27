@@ -11,13 +11,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$rawInput = file_get_contents('php://input');
-$input = json_decode($rawInput, true);
-$name = trim($input['name'] ?? '');
-$identifier = trim($input['identifier'] ?? '');
-$password = trim($input['password'] ?? '');
+$rawInput = file_get_contents('php://input', false, null, 0, 16384);
+$input = json_decode((string)$rawInput, true) ?: [];
+$name = trim((string)($input['name'] ?? ''));
+$identifier = trim((string)($input['identifier'] ?? ''));
+$password = trim((string)($input['password'] ?? ''));
 
-if (empty($name) || empty($identifier) || empty($password)) {
+if ($name === '' || $identifier === '' || $password === '') {
     http_response_code(400);
     echo json_encode([
         'success' => false,
@@ -27,12 +27,34 @@ if (empty($name) || empty($identifier) || empty($password)) {
     exit;
 }
 
-if (strlen($password) < 6) {
+if (strlen($name) > 100 || strlen($identifier) > 160 || strlen($password) > 128) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'code' => 'INPUT_TOO_LONG',
+        'error' => 'Input exceeds maximum allowed length.'
+    ]);
+    exit;
+}
+
+if (strlen($password) < 8) {
     http_response_code(400);
     echo json_encode([
         'success' => false,
         'code' => 'WEAK_PASSWORD',
-        'error' => 'Password must be at least 6 characters long.'
+        'error' => 'Password must be at least 8 characters long.'
+    ]);
+    exit;
+}
+
+$isValidEmail = filter_var($identifier, FILTER_VALIDATE_EMAIL) !== false;
+$isValidPhone = preg_match('/^\+?[0-9]{10,15}$/', preg_replace('/[\s\-]/', '', $identifier)) === 1;
+if (!$isValidEmail && !$isValidPhone) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'code' => 'INVALID_IDENTIFIER',
+        'error' => 'Please enter a valid email address or mobile phone number.'
     ]);
     exit;
 }

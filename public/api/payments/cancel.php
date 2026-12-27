@@ -1,28 +1,23 @@
 <?php
-// AZRAQ Shop — Hostinger Native API Handler for /api/payments/cancel
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Admin-Key, X-Cancel-Token, X-Customer-Phone');
+// AZRAQ Shop — Hardened Hostinger Native API Handler for /api/payments/cancel
+require_once __DIR__ . '/_paymently_common.php';
+require_once __DIR__ . '/../admin_check.php';
+azraq_send_payment_cors_headers('POST, OPTIONS');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
-
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'error' => 'Method Not Allowed']);
     exit;
 }
 
-$input = json_decode(file_get_contents('php://input'), true) ?: [];
-$checkoutId = trim($input['checkoutId'] ?? $input['checkout_id'] ?? '');
-$invoiceId = trim($input['invoiceId'] ?? $input['invoice_id'] ?? '');
-$cancelToken = trim($input['cancelToken'] ?? $input['cancel_token'] ?? $_SERVER['HTTP_X_CANCEL_TOKEN'] ?? '');
-$customerPhone = trim($input['customerPhone'] ?? $input['phone'] ?? $_SERVER['HTTP_X_CUSTOMER_PHONE'] ?? '');
+$raw = file_get_contents('php://input', false, null, 0, 16384);
+$input = json_decode((string)$raw, true) ?: [];
+$checkoutId = trim((string)($input['checkoutId'] ?? $input['checkout_id'] ?? ''));
+$invoiceId = trim((string)($input['invoiceId'] ?? $input['invoice_id'] ?? ''));
+$cancelToken = trim((string)($input['cancelToken'] ?? $input['cancel_token'] ?? $_SERVER['HTTP_X_CANCEL_TOKEN'] ?? ''));
+$customerPhone = trim((string)($input['customerPhone'] ?? $input['phone'] ?? $_SERVER['HTTP_X_CUSTOMER_PHONE'] ?? ''));
 
-if (empty($checkoutId) && empty($invoiceId)) {
+if ($checkoutId === '' && $invoiceId === '') {
     http_response_code(400);
     echo json_encode([
         'success' => false,
@@ -32,40 +27,51 @@ if (empty($checkoutId) && empty($invoiceId)) {
     exit;
 }
 
-// In static/Hostinger PHP environment, if no credentials provided, reject
-if (empty($cancelToken) && empty($customerPhone)) {
-    // Check if admin is authenticated
-    $adminKey = $_SERVER['HTTP_X_ADMIN_KEY'] ?? $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-    $adminKey = preg_replace('/^Bearer\s+/i', '', trim($adminKey));
-    $expectedKey = getenv('ADMIN_API_KEY') ?: getenv('ADMIN_SECRET') ?: '';
+$attempt = azraq_find_attempt($checkoutId ?: null, $invoiceId ?: null);
 
-    $envFile = __DIR__ . '/../../.env';
-    if (empty($expectedKey) && file_exists($envFile)) {
-        $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        foreach ($lines as $line) {
-            if (strpos(trim($line), '#') === 0) continue;
-            list($k, $v) = array_pad(explode('=', $line, 2), 2, null);
-            if (trim($k) === 'ADMIN_API_KEY' || trim($k) === 'ADMIN_SECRET') {
-                $expectedKey = trim($v, " \t\n\r\0\x0B\"'");
-                break;
-            }
+// Check ownership against stored checkout attempt OR valid admin authorization
+$isAdmin = false;
+$adminKeyHeader = preg_replace('/^Bearer\s+/i', '', trim((string)($_SERVER['HTTP_X_ADMIN_KEY'] ?? $_SERVER['HTTP_AUTHORIZATION'] ?? '')));
+$expectedAdmin = getConfiguredAdminKey();
+if ($adminKeyHeader !== '' && $expectedAdmin !== '' && hash_equals($expectedAdmin, $adminKeyHeader)) {
+    $isAdmin = true;
+}
+
+$authorized = $isAdmin;
+if (!$authorized && $attempt) {
+    $storedCancelToken = (string)($attempt['cancel_token'] ?? '');
+    if ($cancelToken !== '' && $storedCancelToken !== '' && hash_equals($storedCancelToken, $cancelToken)) {
+        $authorized = true;
+    } else {
+        $normInputPhone = substr(preg_replace('/\D/', '', $customerPhone), -11);
+        $normStoredPhone = substr(preg_replace('/\D/', '', (string)($attempt['customer_phone'] ?? '')), -11);
+        if (strlen($normInputPhone) >= 10 && $normStoredPhone !== '' && hash_equals($normStoredPhone, $normInputPhone)) {
+            $authorized = true;
         }
     }
+}
 
-    if (empty($adminKey) || empty($expectedKey) || !hash_equals($expectedKey, $adminKey)) {
-        http_response_code(401);
-        echo json_encode([
-            'success' => false,
-            'code' => 'CANCELLATION_UNAUTHORIZED',
-            'error' => 'Unauthorized cancellation attempt. Valid cancel token, customer phone verification, or administrator authorization is required.'
-        ]);
-        exit;
-    }
+if (!$authorized) {
+    http_response_code(401);
+    echo json_encode([
+        'success' => false,
+        'code' => 'CANCELLATION_UNAUTHORIZED',
+        'error' => 'Unauthorized cancellation attempt. Valid cancel token, matching customer phone, or administrator authorization is required.'
+    ]);
+    exit;
+}
+
+if ($attempt && ($attempt['status'] ?? '') !== 'PAID') {
+    azraq_upsert_record('checkout_attempts.json', 'id', [
+        'id' => $attempt['id'],
+        'status' => 'CANCELLED',
+        'updated_at' => date('c'),
+    ]);
 }
 
 echo json_encode([
     'success' => true,
     'status' => 'CANCELLED',
-    'checkout_id' => $checkoutId ?: $invoiceId,
+    'checkout_id' => $attempt['id'] ?? ($checkoutId ?: $invoiceId),
     'message' => 'Checkout attempt marked cancelled. No order created.'
 ]);

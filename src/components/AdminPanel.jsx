@@ -296,29 +296,9 @@ function AdminPanelInner({ isFullPage = false }) {
                             </button>
                         </form>
 
-                        {/* Store Default Key Hint & Quick Sign-In */}
-                        <div className="pt-2 border-t border-slate-200/80 space-y-2 text-left">
-                            <div className="p-3 rounded-xl bg-blue-50/90 border border-blue-200/90 text-xs text-blue-950 flex items-center justify-between">
-                                <div>
-                                    <span className="font-bold block">Default Store Passcode:</span>
-                                    <span className="text-[11px] text-blue-700">Configured in store environment</span>
-                                </div>
-                                <code className="px-2 py-1 rounded bg-white border border-blue-300 font-mono font-bold text-blue-700 select-all">
-                                    0133865246
-                                </code>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setPasscode('0133865246');
-                                    handleAdminLoginDirect('0133865246');
-                                }}
-                                disabled={isAuthenticating}
-                                className="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                            >
-                                <span>⚡ Quick Unlock with 0133865246</span>
-                            </button>
-                        </div>
+                        <p className="text-[11px] text-slate-500 pt-1">
+                            Authenticate using your server-configured <code className="font-mono text-slate-700">ADMIN_API_KEY</code>.
+                        </p>
                     </div>
                 ) : (
                     <>

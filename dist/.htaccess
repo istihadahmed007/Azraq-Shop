@@ -1,6 +1,6 @@
 # AZRAQ Shop - Hostinger Apache / LiteSpeed Configuration
-# Protect environment secret files from public HTTP access
-<FilesMatch "(^\.env|\.env\.|paymently\.env|^_paymently_.*\.php$)">
+# Protect environment secrets, internal PHP helpers, and private JSON stores from public HTTP access
+<FilesMatch "(^\.env|\.env\.|paymently\.env|^_paymently_.*\.php$|^(orders|transactions|checkout_attempts|customer_accounts|customer_sessions|webhook_logs)\.json$)">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
@@ -80,10 +80,13 @@
   </FilesMatch>
 
   # Security Headers
+  Header always unset X-Powered-By
   Header set X-Content-Type-Options "nosniff"
   Header set X-Frame-Options "SAMEORIGIN"
   Header set X-XSS-Protection "1; mode=block"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set Permissions-Policy "geolocation=(), microphone=(), camera=(self), payment=(self)"
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS
 </IfModule>
 
 <IfModule mod_expires.c>

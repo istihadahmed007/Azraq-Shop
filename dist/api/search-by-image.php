@@ -17,10 +17,17 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$rawInput = file_get_contents('php://input');
+// Strict payload size cap (7 MB base64 ~= 5 MB binary) to prevent memory DoS
+$maxRawBytes = 7 * 1024 * 1024;
+$rawInput = file_get_contents('php://input', false, null, 0, $maxRawBytes + 1);
+if ($rawInput === false || strlen($rawInput) > $maxRawBytes) {
+    http_response_code(413);
+    echo json_encode(['success' => false, 'error' => 'Image payload too large (max 5 MB).']);
+    exit;
+}
 $input = json_decode($rawInput, true);
 
-if (empty($input['imageBase64'])) {
+if (empty($input['imageBase64']) || !is_string($input['imageBase64'])) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Image data is required']);
     exit;
@@ -44,14 +51,28 @@ $categoryAspectRatios = $indexData['category_aspect_ratios'] ?? [];
 
 $b64 = $input['imageBase64'];
 if (strpos($b64, 'base64,') !== false) {
-    $parts = explode('base64,', $b64);
+    $parts = explode('base64,', $b64, 2);
     $b64 = $parts[1];
 }
-$binary = base64_decode($b64);
+$binary = base64_decode($b64, true);
 
-if (!$binary) {
+if (!$binary || strlen($binary) > (5 * 1024 * 1024)) {
     http_response_code(400);
-    echo json_encode(['success' => false, 'error' => 'Invalid base64 image data']);
+    echo json_encode(['success' => false, 'error' => 'Invalid or oversized base64 image data (max 5 MB).']);
+    exit;
+}
+
+// Validate real image header, MIME type, and dimensions BEFORE GD allocates pixel memory (prevents decompression bombs)
+$imgInfo = @getimagesizefromstring($binary);
+$allowedTypes = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_GIF];
+if (!$imgInfo || !in_array($imgInfo[2], $allowedTypes, true)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Unsupported or invalid image format. Allowed: JPEG, PNG, WebP, GIF.']);
+    exit;
+}
+if ($imgInfo[0] <= 0 || $imgInfo[1] <= 0 || $imgInfo[0] > 4096 || $imgInfo[1] > 4096 || ($imgInfo[0] * $imgInfo[1]) > 16777216) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Image dimensions exceed safe maximum (4096x4096).']);
     exit;
 }
 

@@ -43,13 +43,14 @@ for (const alias of keyAliases) {
 
 const baseUrl = upperEnv.PAYMENTLY_BASE_URL || upperEnv.UDDOKTAPAY_BASE_URL || '';
 const appBaseUrl = upperEnv.APP_BASE_URL || '';
+const adminApiKey = upperEnv.ADMIN_API_KEY || upperEnv.ADMIN_SECRET || '';
 
-if (!apiKey) {
+if (!apiKey && !adminApiKey) {
   // Remove any stale generated file when building without live server env vars
   if (fs.existsSync(outFile)) {
     try { fs.unlinkSync(outFile); } catch {}
   }
-  console.log('[write_php_runtime_env] No server PAYMENTLY_API_KEY in build env — skipping PHP runtime bridge.');
+  console.log('[write_php_runtime_env] No server PAYMENTLY_API_KEY/ADMIN_API_KEY in build env — skipping PHP runtime bridge.');
   process.exit(0);
 }
 
@@ -66,6 +67,7 @@ return [
     'PAYMENTLY_API_KEY' => '${phpEscape(apiKey)}',
     'PAYMENTLY_BASE_URL' => '${phpEscape(baseUrl || 'https://azraq.paymently.io')}',
     'APP_BASE_URL' => '${phpEscape(appBaseUrl || 'https://azraq.azraqtrips.com')}',
+    'ADMIN_API_KEY' => '${phpEscape(adminApiKey)}',
 ];
 `;
 

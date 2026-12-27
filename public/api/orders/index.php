@@ -1,16 +1,7 @@
 <?php
 // AZRAQ Shop — Hostinger Native API Handler for /api/orders
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Admin-Key');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
-
 require_once __DIR__ . '/../admin_check.php';
+sendTrustedAdminCors('GET, OPTIONS');
 checkAdminAuth();
 
 // In static/Hostinger PHP environment, return orders from persistent JSON storage if available

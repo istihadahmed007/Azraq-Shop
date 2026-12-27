@@ -6,29 +6,48 @@ function setAuthCorsHeaders() {
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
     $allowedOrigins = [
         'https://azraq.azraqtrips.com',
+        'https://www.azraq.azraqtrips.com',
+        'https://istihadahmed007.github.io',
         'http://localhost:3000',
         'http://localhost:5173',
         'http://127.0.0.1:3000',
         'http://127.0.0.1:5173'
     ];
 
-    if (in_array($origin, $allowedOrigins, true)) {
+    $originTrusted = false;
+    if ($origin === '') {
+        $originTrusted = true;
+    } elseif (in_array($origin, $allowedOrigins, true)) {
+        $originTrusted = true;
+    } else {
+        $host = strtolower((string)(parse_url($origin, PHP_URL_HOST) ?? ''));
+        if ($host === 'azraq.azraqtrips.com' || $host === 'www.azraq.azraqtrips.com' || $host === 'localhost' || $host === '127.0.0.1') {
+            $originTrusted = true;
+        }
+    }
+
+    if ($origin !== '' && $originTrusted) {
         header("Access-Control-Allow-Origin: $origin");
         header('Access-Control-Allow-Credentials: true');
-    } elseif (!empty($origin)) {
-        $host = parse_url($origin, PHP_URL_HOST);
-        if ($host === 'azraq.azraqtrips.com' || $host === 'localhost' || $host === '127.0.0.1') {
-            header("Access-Control-Allow-Origin: $origin");
-            header('Access-Control-Allow-Credentials: true');
-        }
     }
 
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
     header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
     header('Vary: Origin');
 
-    if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
         http_response_code(200);
+        exit;
+    }
+
+    // CSRF Protection: strictly reject untrusted cross-origin state-changing auth POSTs
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $origin !== '' && !$originTrusted) {
+        http_response_code(403);
+        echo json_encode([
+            'success' => false,
+            'code' => 'ORIGIN_FORBIDDEN',
+            'error' => 'Unauthorized origin for authentication request.'
+        ]);
         exit;
     }
 }
@@ -224,7 +243,7 @@ function getAuthenticatedCustomer() {
     $now = time();
 
     foreach ($sessions as $i => $s) {
-        if ($s['session_hash'] === $hash) {
+        if (isset($s['session_hash']) && hash_equals((string)$s['session_hash'], $hash)) {
             if ($s['expires_at'] < $now) {
                 // Expired
                 unset($sessions[$i]);

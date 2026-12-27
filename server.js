@@ -66,17 +66,40 @@ const server = http.createServer(async (req, res) => {
     };
   }
 
-  // Cross-Origin Resource Sharing (CORS) Headers (supports credentials without permissive wildcard)
+  // Security Response Headers
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=(self), payment=(self)');
+
+  // Strict Trusted-Origin CORS (NEVER reflect arbitrary origins with Access-Control-Allow-Credentials)
   const reqOrigin = req.headers.origin;
   if (reqOrigin) {
-    res.setHeader('Access-Control-Allow-Origin', reqOrigin);
-    res.setHeader('Access-Control-Allow-Credentials', 'true');
-    res.setHeader('Vary', 'Origin');
-  } else {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    let isTrustedOrigin = false;
+    try {
+      const parsedOrigin = new URL(reqOrigin);
+      const oHost = parsedOrigin.hostname.toLowerCase();
+      const configuredBase = process.env.APP_BASE_URL ? new URL(process.env.APP_BASE_URL).hostname.toLowerCase() : '';
+      if (
+        oHost === 'azraq.azraqtrips.com' ||
+        oHost === 'www.azraq.azraqtrips.com' ||
+        oHost === 'istihadahmed007.github.io' ||
+        oHost === 'localhost' ||
+        oHost === '127.0.0.1' ||
+        (configuredBase && oHost === configuredBase)
+      ) {
+        isTrustedOrigin = true;
+      }
+    } catch { }
+
+    if (isTrustedOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Vary', 'Origin');
+    }
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, DELETE, PATCH');
-  res.setHeader('Access-Control-Allow-Headers', 'X-Requested-With, Content-Type, Accept, Authorization, x-admin-key');
+  res.setHeader('Access-Control-Allow-Headers', 'X-Requested-With, Content-Type, Accept, Authorization, x-admin-key, x-cancel-token');
 
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
@@ -86,6 +109,17 @@ const server = http.createServer(async (req, res) => {
 
   const url = new URL(req.url, `http://${req.headers.host || 'localhost:' + PORT}`);
   let pathname = decodeURIComponent(url.pathname);
+
+  // Block direct HTTP access to private data stores or env/hidden files
+  if (
+    /^\/(?:\.env|data\/(?:orders|transactions|checkout_attempts|customer_accounts|customer_sessions|webhook_logs)\.json)/i.test(pathname) ||
+    pathname.includes('/.env')
+  ) {
+    res.statusCode = 403;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.end('Forbidden');
+    return;
+  }
 
   // Normalize nested relative asset and data paths (defense-in-depth against nested relative fetches)
   const nestedAssetMatch = pathname.match(/^\/(?:product|collection|collections)\/[^/]+\/(assets|data|branding)\/(.*)$/i);
