@@ -157,26 +157,47 @@ function azraq_load_all_env_cache() {
 }
 
 /**
- * Read a single config key from process env, Apache REDIRECT_ vars, or .env files.
+ * Collect all process/server environment variables normalized to UPPERCASE keys.
+ */
+function azraq_get_process_env_upper() {
+    static $upperMap = null;
+    if ($upperMap !== null) return $upperMap;
+
+    $upperMap = [];
+    $allSources = [];
+    if (function_exists('getenv')) {
+        $g = @getenv();
+        if (is_array($g)) $allSources[] = $g;
+    }
+    if (is_array($_ENV)) $allSources[] = $_ENV;
+    if (is_array($_SERVER)) $allSources[] = $_SERVER;
+
+    foreach ($allSources as $src) {
+        foreach ($src as $k => $v) {
+            if (!is_string($k) || !is_scalar($v)) continue;
+            $uk = strtoupper(trim($k));
+            $sv = trim((string)$v);
+            if ($uk !== '' && $sv !== '' && !isset($upperMap[$uk])) {
+                $upperMap[$uk] = $sv;
+            }
+        }
+    }
+    return $upperMap;
+}
+
+/**
+ * Read a single config key from process env, Apache REDIRECT_ vars, or .env files (case-insensitive).
  */
 function azraq_get_env_value($key, $default = '', &$sourceOut = null) {
     $keysToTry = is_array($key) ? $key : [$key];
+    $procEnv = azraq_get_process_env_upper();
 
     foreach ($keysToTry as $k) {
         $upper = strtoupper($k);
-        $direct = getenv($upper);
-        if ($direct !== false && trim((string)$direct) !== '') {
-            $sourceOut = 'env_var';
-            return trim((string)$direct);
-        }
-        foreach ([$upper, 'REDIRECT_' . $upper, 'REDIRECT_REDIRECT_' . $upper] as $srvKey) {
-            if (!empty($_ENV[$srvKey])) {
+        foreach ([$upper, 'REDIRECT_' . $upper, 'REDIRECT_REDIRECT_' . $upper, 'VITE_' . $upper] as $candidateKey) {
+            if (isset($procEnv[$candidateKey]) && $procEnv[$candidateKey] !== '') {
                 $sourceOut = 'env_var';
-                return trim((string)$_ENV[$srvKey]);
-            }
-            if (!empty($_SERVER[$srvKey])) {
-                $sourceOut = 'server_env';
-                return trim((string)$_SERVER[$srvKey]);
+                return $procEnv[$candidateKey];
             }
         }
     }
@@ -184,9 +205,11 @@ function azraq_get_env_value($key, $default = '', &$sourceOut = null) {
     $loaded = azraq_load_all_env_cache();
     foreach ($keysToTry as $k) {
         $upper = strtoupper($k);
-        if (isset($loaded['vars'][$upper]) && $loaded['vars'][$upper] !== '') {
-            $sourceOut = 'dotenv';
-            return $loaded['vars'][$upper];
+        foreach ([$upper, 'VITE_' . $upper] as $candidateKey) {
+            if (isset($loaded['vars'][$candidateKey]) && $loaded['vars'][$candidateKey] !== '') {
+                $sourceOut = 'dotenv';
+                return $loaded['vars'][$candidateKey];
+            }
         }
     }
 
@@ -205,7 +228,17 @@ function azraq_load_paymently_config() {
 
     $keySource = 'none';
     $apiKey = azraq_get_env_value(
-        ['PAYMENTLY_API_KEY', 'UDDOKTAPAY_API_KEY', 'RT_UDDOKTAPAY_API_KEY', 'PAYMENTLY_KEY'],
+        [
+            'PAYMENTLY_API_KEY',
+            'UDDOKTAPAY_API_KEY',
+            'RT_UDDOKTAPAY_API_KEY',
+            'PAYMENTLY_KEY',
+            'PAYMENTLY_API',
+            'PAYMENTLY_SECRET',
+            'PAYMENTLY_TOKEN',
+            'UDDOKTAPAY_KEY',
+            'API_KEY',
+        ],
         '',
         $keySource
     );
@@ -219,12 +252,33 @@ function azraq_load_paymently_config() {
     $appBaseUrl = rtrim(azraq_get_env_value('APP_BASE_URL', 'https://azraq.azraqtrips.com'), '/');
     $envMeta = azraq_load_all_env_cache();
 
+    // Safe non-secret diagnostic: list only matching env key NAMES (never values!)
+    $procEnv = azraq_get_process_env_upper();
+    $matchingNames = [];
+    foreach (array_keys($procEnv) as $ek) {
+        if (
+            strpos($ek, 'PAYMENT') !== false ||
+            strpos($ek, 'UDDOKTA') !== false ||
+            strpos($ek, 'AZRAQ') !== false
+        ) {
+            if (strpos($ek, 'HTTP_') !== 0) {
+                $matchingNames[] = $ek;
+            }
+        }
+    }
+
+    $docRoot = !empty($_SERVER['DOCUMENT_ROOT']) ? rtrim($_SERVER['DOCUMENT_ROOT'], '/') : '';
+    $parentReadable = $docRoot !== '' ? @is_readable(dirname($docRoot)) : false;
+
     return [
         'api_key' => $apiKey,
         'has_api_key' => strlen($apiKey) > 5,
         'key_source' => $keySource,
         'env_files_found' => $envMeta['files_found'],
         'app_folder' => $envMeta['app_folder'] ?? '',
+        'matching_env_names' => array_slice($matchingNames, 0, 10),
+        'parent_dir_readable' => $parentReadable,
+        'open_basedir_active' => !empty(ini_get('open_basedir')),
         'base_url' => $baseUrl,
         'default_payment_url' => $defaultPaymentUrl,
         'app_base_url' => $appBaseUrl,
