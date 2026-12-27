@@ -308,6 +308,7 @@ export async function createPaymentlyCheckoutSession({
       body: JSON.stringify({
         full_name: customer.name.trim(),
         email: customer.email && customer.email.trim() ? customer.email.trim() : `${customer.phone.trim()}@azraqshop.com`,
+        phone: customer.phone.trim(),
         amount: String(pricing.totalPayable),
         metadata: {
           checkout_id: checkoutId,

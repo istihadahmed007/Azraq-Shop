@@ -125,6 +125,7 @@ if ($config['has_api_key']) {
     $payload = [
         'full_name' => trim((string)$customer['name']),
         'email' => $customerEmail,
+        'phone' => trim((string)$customer['phone']),
         'amount' => (string)$totalPayable,
         'metadata' => [
             'checkout_id' => $checkoutId,
@@ -152,6 +153,7 @@ if ($config['has_api_key']) {
     curl_setopt($ch, CURLOPT_TIMEOUT, 12);
 
     $res = curl_exec($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $curlErr = curl_error($ch);
     curl_close($ch);
 
@@ -190,9 +192,9 @@ if ($config['has_api_key']) {
             ]);
             exit;
         }
-        $gatewayError = $jsonRes['message'] ?? 'Gateway rejected dynamic session';
+        $gatewayError = "HTTP {$httpCode}: " . ($jsonRes['message'] ?? 'Gateway rejected dynamic session');
     } else {
-        $gatewayError = $curlErr ?: 'Gateway connection failed';
+        $gatewayError = $curlErr ?: "HTTP {$httpCode}: Gateway connection failed";
     }
 }
 

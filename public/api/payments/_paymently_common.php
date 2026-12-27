@@ -17,90 +17,192 @@ function azraq_send_payment_cors_headers($methods = 'GET, POST, OPTIONS') {
 }
 
 /**
- * Parse a .env file into an associative array.
+ * Parse a .env file into an associative array (handles UTF-8 BOM, CRLF, export prefix, quotes).
  */
 function azraq_parse_env_file($path) {
     $vars = [];
-    if (!$path || !is_file($path) || !is_readable($path)) {
+    if (!$path || !@is_file($path) || !@is_readable($path)) {
         return $vars;
     }
-    $lines = @file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    $raw = @file_get_contents($path);
+    if (!is_string($raw) || $raw === '') return $vars;
+
+    // Strip UTF-8 BOM if saved by Windows Notepad / File Manager editor
+    $raw = preg_replace('/^\xEF\xBB\xBF/', '', $raw);
+    $lines = preg_split('/\r\n|\r|\n/', $raw);
     if (!is_array($lines)) return $vars;
 
+    $nonCommentLines = [];
     foreach ($lines as $line) {
         $trimmed = trim($line);
         if ($trimmed === '' || strpos($trimmed, '#') === 0) continue;
-        if (strpos($trimmed, 'export ') === 0) {
+        $nonCommentLines[] = $trimmed;
+
+        if (stripos($trimmed, 'export ') === 0) {
             $trimmed = trim(substr($trimmed, 7));
         }
-        $parts = explode('=', $trimmed, 2);
-        if (count($parts) !== 2) continue;
-        $k = trim($parts[0]);
-        $v = trim($parts[1], " \t\n\r\0\x0B\"'");
+
+        $sepPos = strpos($trimmed, '=');
+        if ($sepPos === false) {
+            $sepPos = strpos($trimmed, ':');
+        }
+        if ($sepPos === false) continue;
+
+        $k = trim(substr($trimmed, 0, $sepPos));
+        $k = preg_replace('/^\xEF\xBB\xBF/', '', $k);
+        $v = trim(substr($trimmed, $sepPos + 1));
+
+        // Strip matching outer quotes
+        if ((substr($v, 0, 1) === '"' && substr($v, -1) === '"') || (substr($v, 0, 1) === "'" && substr($v, -1) === "'")) {
+            $v = substr($v, 1, -1);
+        } else {
+            // Strip trailing inline comment if unquoted
+            $hashPos = strpos($v, ' #');
+            if ($hashPos !== false) {
+                $v = trim(substr($v, 0, $hashPos));
+            }
+        }
+        $v = trim($v);
+
         if ($k !== '' && $v !== '') {
-            $vars[$k] = $v;
+            $vars[strtoupper($k)] = $v;
         }
     }
+
+    // Convenience fallback: if file contains a single raw API token line (no '=' sign)
+    if (empty($vars) && count($nonCommentLines) === 1) {
+        $single = trim($nonCommentLines[0], " \t\n\r\0\x0B\"'");
+        if (preg_match('/^[A-Za-z0-9_\-\|]{24,160}$/', $single)) {
+            $vars['PAYMENTLY_API_KEY'] = $single;
+        }
+    }
+
     return $vars;
 }
 
 /**
- * Read a single config key from process env or .env files across common Hostinger locations.
+ * Scan candidate directories (up to 6 levels above __DIR__ and DOCUMENT_ROOT) for .env files.
  */
-function azraq_get_env_value($key, $default = '') {
-    static $envCache = null;
+function azraq_load_all_env_cache() {
+    static $cache = null;
+    if ($cache !== null) return $cache;
 
-    $direct = getenv($key);
-    if ($direct !== false && trim((string)$direct) !== '') {
-        return trim((string)$direct);
-    }
-    if (!empty($_ENV[$key])) {
-        return trim((string)$_ENV[$key]);
-    }
-    if (!empty($_SERVER[$key])) {
-        return trim((string)$_SERVER[$key]);
+    $vars = [];
+    $filesFound = 0;
+    $dirs = [];
+
+    // Walk up 6 parent levels from __DIR__ (handles public_html/azraq/dist/api/payments -> public_html/.env)
+    $curr = __DIR__;
+    for ($i = 0; $i < 6; $i++) {
+        $curr = dirname($curr);
+        if ($curr && $curr !== '/' && !in_array($curr, $dirs, true)) {
+            $dirs[] = $curr;
+        }
     }
 
-    if ($envCache === null) {
-        $envCache = [];
-        $docRoot = !empty($_SERVER['DOCUMENT_ROOT']) ? rtrim($_SERVER['DOCUMENT_ROOT'], '/') : '';
-        $candidates = [
-            __DIR__ . '/../../.env',
-            __DIR__ . '/../../../.env',
-            __DIR__ . '/../.env',
-            $docRoot ? $docRoot . '/.env' : '',
-            $docRoot ? dirname($docRoot) . '/.env' : '',
-        ];
-        foreach ($candidates as $file) {
-            if ($file && is_file($file)) {
-                $parsed = azraq_parse_env_file($file);
+    // Also include DOCUMENT_ROOT and its parents
+    $docRoot = !empty($_SERVER['DOCUMENT_ROOT']) ? rtrim($_SERVER['DOCUMENT_ROOT'], '/') : '';
+    if ($docRoot !== '') {
+        $curr = $docRoot;
+        for ($i = 0; $i < 4; $i++) {
+            if ($curr && $curr !== '/' && !in_array($curr, $dirs, true)) {
+                $dirs[] = $curr;
+            }
+            $curr = dirname($curr);
+        }
+    }
+
+    $filenames = ['.env', '.env.local', '.env.production', '.env.txt', 'paymently.env'];
+    foreach ($dirs as $dir) {
+        foreach ($filenames as $fname) {
+            $candidate = $dir . '/' . $fname;
+            if (@is_file($candidate) && @is_readable($candidate)) {
+                $filesFound++;
+                $parsed = azraq_parse_env_file($candidate);
                 foreach ($parsed as $k => $v) {
-                    if (!isset($envCache[$k])) {
-                        $envCache[$k] = $v;
+                    if (!isset($vars[$k])) {
+                        $vars[$k] = $v;
                     }
                 }
             }
         }
     }
 
-    return isset($envCache[$key]) && $envCache[$key] !== '' ? $envCache[$key] : $default;
+    $cache = [
+        'vars' => $vars,
+        'files_found' => $filesFound,
+    ];
+    return $cache;
+}
+
+/**
+ * Read a single config key from process env, Apache REDIRECT_ vars, or .env files.
+ */
+function azraq_get_env_value($key, $default = '', &$sourceOut = null) {
+    $keysToTry = is_array($key) ? $key : [$key];
+
+    foreach ($keysToTry as $k) {
+        $upper = strtoupper($k);
+        $direct = getenv($upper);
+        if ($direct !== false && trim((string)$direct) !== '') {
+            $sourceOut = 'env_var';
+            return trim((string)$direct);
+        }
+        foreach ([$upper, 'REDIRECT_' . $upper, 'REDIRECT_REDIRECT_' . $upper] as $srvKey) {
+            if (!empty($_ENV[$srvKey])) {
+                $sourceOut = 'env_var';
+                return trim((string)$_ENV[$srvKey]);
+            }
+            if (!empty($_SERVER[$srvKey])) {
+                $sourceOut = 'server_env';
+                return trim((string)$_SERVER[$srvKey]);
+            }
+        }
+    }
+
+    $loaded = azraq_load_all_env_cache();
+    foreach ($keysToTry as $k) {
+        $upper = strtoupper($k);
+        if (isset($loaded['vars'][$upper]) && $loaded['vars'][$upper] !== '') {
+            $sourceOut = 'dotenv';
+            return $loaded['vars'][$upper];
+        }
+    }
+
+    $sourceOut = 'none';
+    return $default;
 }
 
 /**
  * Load normalized Paymently configuration.
  */
 function azraq_load_paymently_config() {
-    $baseUrl = rtrim(azraq_get_env_value('PAYMENTLY_BASE_URL', 'https://azraq.paymently.io'), '/');
+    $baseUrl = rtrim(azraq_get_env_value(['PAYMENTLY_BASE_URL', 'UDDOKTAPAY_BASE_URL'], 'https://azraq.paymently.io'), '/');
     if (substr($baseUrl, -4) === '/api') {
         $baseUrl = substr($baseUrl, 0, -4);
     }
-    $apiKey = azraq_get_env_value('PAYMENTLY_API_KEY', '');
+
+    $keySource = 'none';
+    $apiKey = azraq_get_env_value(
+        ['PAYMENTLY_API_KEY', 'UDDOKTAPAY_API_KEY', 'RT_UDDOKTAPAY_API_KEY', 'PAYMENTLY_KEY'],
+        '',
+        $keySource
+    );
+    // Reject obvious placeholder strings
+    if (stripos($apiKey, 'your_live_paymently') !== false || stripos($apiKey, 'YOUR_PAYMENTLY') !== false) {
+        $apiKey = '';
+        $keySource = 'placeholder';
+    }
+
     $defaultPaymentUrl = azraq_get_env_value('PAYMENTLY_DEFAULT_PAYMENT_URL', 'https://azraq.paymently.io/paymentlink/default/BDT');
     $appBaseUrl = rtrim(azraq_get_env_value('APP_BASE_URL', 'https://azraq.azraqtrips.com'), '/');
+    $envMeta = azraq_load_all_env_cache();
 
     return [
         'api_key' => $apiKey,
         'has_api_key' => strlen($apiKey) > 5,
+        'key_source' => $keySource,
+        'env_files_found' => $envMeta['files_found'],
         'base_url' => $baseUrl,
         'default_payment_url' => $defaultPaymentUrl,
         'app_base_url' => $appBaseUrl,
@@ -178,7 +280,7 @@ function azraq_load_catalog_index() {
     ];
 
     foreach ($candidates as $file) {
-        if (is_file($file) && is_readable($file)) {
+        if (@is_file($file) && @is_readable($file)) {
             $raw = @file_get_contents($file);
             $decoded = $raw ? json_decode($raw, true) : null;
             $products = $decoded['products'] ?? (is_array($decoded) ? $decoded : []);
@@ -213,10 +315,9 @@ function azraq_find_catalog_product($productId, $sku = null) {
         return $index['by_sku'][$cleanSku];
     }
 
-    // Fallback to individual product record in public_html/data/products/{ID}.json
     if ($cleanId !== '' && preg_match('/^[A-Z0-9_-]+$/', $cleanId)) {
         $prodFile = __DIR__ . '/../../data/products/' . $cleanId . '.json';
-        if (is_file($prodFile) && is_readable($prodFile)) {
+        if (@is_file($prodFile) && @is_readable($prodFile)) {
             $decoded = json_decode((string)@file_get_contents($prodFile), true);
             if (is_array($decoded) && isset($decoded['price'])) {
                 return $decoded;
@@ -303,7 +404,7 @@ function azraq_store_path($filename) {
 
 function azraq_read_json_store($filename) {
     $path = azraq_store_path($filename);
-    if (!is_file($path) || !is_readable($path)) return [];
+    if (!@is_file($path) || !@is_readable($path)) return [];
     $raw = @file_get_contents($path);
     $data = $raw ? json_decode($raw, true) : [];
     return is_array($data) ? $data : [];
@@ -312,10 +413,10 @@ function azraq_read_json_store($filename) {
 function azraq_write_json_store($filename, $data) {
     $path = azraq_store_path($filename);
     $dir = dirname($path);
-    if (!is_dir($dir)) {
+    if (!@is_dir($dir)) {
         @mkdir($dir, 0755, true);
     }
-    if (!is_writable($dir) && (!is_file($path) || !is_writable($path))) {
+    if (!@is_writable($dir) && (!@is_file($path) || !@is_writable($path))) {
         return false;
     }
     return @file_put_contents($path, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX) !== false;
