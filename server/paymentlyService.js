@@ -186,6 +186,8 @@ export async function createPaymentlyCheckoutSession({
   deliveryArea = 'inside',
   promoCode = null,
   notes = '',
+  preferredChannel = null,
+  returnBaseUrl = null,
   allowManualFallback = false
 }) {
   await initDb();
@@ -251,6 +253,7 @@ export async function createPaymentlyCheckoutSession({
         amount: pricing.totalPayable,
         currency: 'BDT',
         payment_url: fallbackUrl,
+        preferred_channel: preferredChannel || null,
         merchant_name: config.merchantName,
         is_fallback_link: true,
         requires_manual_trx: true,
@@ -270,9 +273,20 @@ export async function createPaymentlyCheckoutSession({
   }
 
   // Official Paymently / UddoktaPay API endpoint
+  let safeReturnBase = config.appBaseUrl;
+  if (returnBaseUrl && typeof returnBaseUrl === 'string') {
+    try {
+      const parsedReturn = new URL(returnBaseUrl);
+      const allowedHosts = new Set(['azraq.azraqtrips.com', 'www.azraq.azraqtrips.com', 'istihadahmed007.github.io', 'localhost', '127.0.0.1']);
+      if ((parsedReturn.protocol === 'https:' || parsedReturn.protocol === 'http:') && allowedHosts.has(parsedReturn.hostname.toLowerCase())) {
+        safeReturnBase = `${parsedReturn.origin}${parsedReturn.pathname.replace(/\/+$/, '')}`;
+      }
+    } catch { }
+  }
+
   const apiEndpoint = `${config.baseUrl}/api/checkout-v2`;
-  const redirectUrl = `${config.appBaseUrl}/?payment_status=verifying&checkout_id=${checkoutId}`;
-  const cancelUrl = `${config.appBaseUrl}/?payment_status=cancelled&checkout_id=${checkoutId}`;
+  const redirectUrl = `${safeReturnBase}/?payment_status=verifying&checkout_id=${checkoutId}`;
+  const cancelUrl = `${safeReturnBase}/?payment_status=cancelled&checkout_id=${checkoutId}`;
   const webhookUrl = `${config.appBaseUrl}/api/payments/webhook`;
 
   console.log(`[Paymently API] Calling ${apiEndpoint} for checkout: ${checkoutId}, amount: ৳${pricing.totalPayable} BDT`);
@@ -298,6 +312,7 @@ export async function createPaymentlyCheckoutSession({
         metadata: {
           checkout_id: checkoutId,
           customer_phone: customer.phone.trim(),
+          preferred_channel: preferredChannel || 'bKash',
           delivery_area: deliveryArea,
           merchant_brand: config.merchantName
         },

@@ -279,7 +279,7 @@ export async function handlePaymentRoutes(req, res) {
     req.on('end', async () => {
       try {
         const payload = JSON.parse(body || '{}');
-        const { customer, items, deliveryArea, promoCode, paymentMethod, notes, allowManualFallback } = payload;
+        const { customer, items, deliveryArea, promoCode, paymentMethod, preferredChannel, returnBaseUrl, notes, allowManualFallback } = payload;
 
         if (!customer) {
           res.statusCode = 400;
@@ -325,6 +325,8 @@ export async function handlePaymentRoutes(req, res) {
           deliveryArea: deliveryArea || 'inside',
           promoCode: promoCode || null,
           notes: notes || '',
+          preferredChannel: preferredChannel || null,
+          returnBaseUrl: returnBaseUrl || null,
           allowManualFallback: allowManualFallback === true
         });
 
@@ -372,7 +374,7 @@ export async function handlePaymentRoutes(req, res) {
     req.on('end', async () => {
       try {
         const payload = JSON.parse(body || '{}');
-        const { invoiceId, checkoutId, manualTrxId } = payload;
+        const { invoiceId, checkoutId, manualTrxId, checkoutSnapshot } = payload;
 
         if (!invoiceId && !checkoutId) {
           res.statusCode = 400;
@@ -384,7 +386,8 @@ export async function handlePaymentRoutes(req, res) {
         const verification = await verifyPaymentlyPayment({
           invoiceId,
           checkoutId,
-          manualTrxId
+          manualTrxId,
+          checkoutSnapshot: checkoutSnapshot || null
         });
 
         if (

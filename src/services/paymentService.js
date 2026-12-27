@@ -2,10 +2,35 @@
 // Authoritative dynamic checkout session creation and independent server verification
 // STRICT: No client-side gateway API calls, no exposed secrets, no forged prices or sessions.
 
-const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL
-  ? import.meta.env.VITE_API_BASE_URL
-  : ''
-).replace(/\/+$/, '');
+function resolveApiBase() {
+  const configured = (
+    typeof import.meta !== 'undefined' &&
+    import.meta.env &&
+    import.meta.env.VITE_API_BASE_URL
+  )
+    ? String(import.meta.env.VITE_API_BASE_URL).trim()
+    : '';
+  if (configured) return configured.replace(/\/+$/, '');
+
+  // On static GitHub Pages deployments, route API calls to the live AZRAQ Hostinger backend
+  // so Paymently dynamic checkout sessions work instead of returning a 404.
+  if (typeof window !== 'undefined' && window.location && /\.github\.io$/i.test(window.location.hostname)) {
+    return 'https://azraq.azraqtrips.com';
+  }
+  return '';
+}
+
+function getStorefrontReturnBaseUrl() {
+  if (typeof window === 'undefined' || !window.location) return '';
+  const { origin, pathname, hostname } = window.location;
+  if (/\.github\.io$/i.test(hostname)) {
+    const repoPrefix = pathname.split('/').filter(Boolean)[0] || 'Azraq-Shop';
+    return `${origin}/${repoPrefix}`;
+  }
+  return origin;
+}
+
+const API_BASE = resolveApiBase();
 
 /**
  * Validate that a payment URL belongs strictly to trusted Paymently domains.
@@ -112,9 +137,19 @@ export function calculateClientOrderPricing({ items = [], deliveryArea = 'inside
  * Never creates dynamic sessions from browser or accepts client prices.
  * Falls back to Paymently official merchant link if server API is offline or hosted statically.
  */
-export async function createCheckoutSession({ customer, items, deliveryArea, promoCode, paymentMethod = 'PAYMENTLY', notes = '', allowManualFallback = false }) {
+export async function createCheckoutSession({
+  customer,
+  items,
+  deliveryArea,
+  promoCode,
+  paymentMethod = 'PAYMENTLY',
+  preferredChannel = 'bKash',
+  notes = '',
+  allowManualFallback = false
+}) {
   let response = null;
   let netErr = null;
+  const returnBaseUrl = getStorefrontReturnBaseUrl();
 
   try {
     response = await fetch(`${API_BASE}/api/payments/create`, {
@@ -126,6 +161,8 @@ export async function createCheckoutSession({ customer, items, deliveryArea, pro
         deliveryArea,
         promoCode,
         paymentMethod,
+        preferredChannel,
+        returnBaseUrl,
         notes,
         allowManualFallback
       })
@@ -139,7 +176,7 @@ export async function createCheckoutSession({ customer, items, deliveryArea, pro
   const isJson = contentType.includes('application/json');
 
   if (netErr || !response || !isJson || response.status === 404) {
-    // If the server endpoint /api/payments/create is offline or returned 404 (e.g. Hostinger static deployment):
+    // If the server endpoint /api/payments/create is offline or returned 404:
     // Fall back to the official AZRAQ Paymently merchant portal link so the customer is never blocked
     const checkoutId = `AZQ-CHK-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
     const pricing = calculateClientOrderPricing({ items, deliveryArea, promoCode });
@@ -164,6 +201,7 @@ export async function createCheckoutSession({ customer, items, deliveryArea, pro
           subtotal: pricing.subtotal,
           delivery_fee: pricing.deliveryFee,
           discount: pricing.discount,
+          total: pricing.totalPayable,
           total_amount: pricing.totalPayable,
           currency: 'BDT',
           payment_method: 'COD',
@@ -180,9 +218,11 @@ export async function createCheckoutSession({ customer, items, deliveryArea, pro
       invoice_id: checkoutId,
       amount: pricing.totalPayable,
       currency: 'BDT',
+      preferred_channel: preferredChannel,
       payment_url: 'https://azraq.paymently.io/paymentlink/default/BDT',
       merchant_name: 'AZRAQ',
       is_fallback_link: true,
+      fallback_reason: 'API_UNREACHABLE',
       requires_manual_trx: true
     };
   }
@@ -269,11 +309,13 @@ export async function verifyPaymentStatus({ invoiceId, checkoutId, manualTrxId =
         subtotal: pricing.subtotal,
         delivery_fee: pricing.deliveryFee,
         discount: pricing.discount,
+        total: pricing.totalPayable,
         total_amount: pricing.totalPayable,
         currency: 'BDT',
         payment_method: 'PAYMENTLY_MANUAL_TRX',
         payment_status: 'PENDING_VERIFICATION',
         transaction_id: cleanTrx,
+        gateway_transaction_id: cleanTrx,
         fulfillment_status: 'Processing',
         created_at: new Date().toISOString()
       },

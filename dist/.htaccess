@@ -23,6 +23,7 @@
   RewriteRule ^api/payments/cancel/?$ api/payments/cancel.php [L,QSA]
   RewriteRule ^api/payments/verify/?$ api/payments/verify.php [L,QSA]
   RewriteRule ^api/payments/status/?$ api/payments/status.php [L,QSA]
+  RewriteRule ^api/payments/webhook/?$ api/payments/webhook.php [L,QSA]
   RewriteRule ^api/payments/refund/?$ api/payments/refund.php [L,QSA]
   RewriteRule ^api/search-by-image/?$ api/search-by-image.php [L,QSA]
   RewriteRule ^api/products/?$ api/products/index.php [L,QSA]

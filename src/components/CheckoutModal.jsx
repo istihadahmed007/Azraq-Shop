@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import {
   X, CheckCircle2, ShieldCheck, ArrowRight, Banknote,
-  ExternalLink, RefreshCw, AlertCircle, Clock, ChevronRight,
-  Copy, Check, Lock, AlertTriangle, ShoppingBag, Info
+  ExternalLink, RefreshCw, AlertCircle, Clock, ChevronDown, ChevronUp,
+  Copy, Check, Lock, ShoppingBag, Info, CreditCard, Smartphone, Sparkles
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useShop } from '../context/ShopContext';
 import ProductImage from './common/ProductImage';
+import AzraqLogo, { AzraqBrandSymbol } from './AzraqLogo';
 import {
   createCheckoutSession,
   verifyPaymentStatus,
@@ -15,6 +16,54 @@ import {
   formatBdtAmount,
   isStoreMaintenanceError
 } from '../services/paymentService';
+
+const PAYMENT_CHANNELS = [
+  {
+    id: 'bKash',
+    label: 'bKash',
+    labelBn: 'বিকাশ',
+    badgeBg: 'bg-[#E2136E]',
+    ring: 'border-[#E2136E] bg-[#E2136E]/6 text-[#B50B56]',
+    dot: 'bg-[#E2136E]',
+    hint: 'Instant MFS'
+  },
+  {
+    id: 'Nagad',
+    label: 'Nagad',
+    labelBn: 'নগদ',
+    badgeBg: 'bg-[#F15A29]',
+    ring: 'border-[#F15A29] bg-[#F15A29]/6 text-[#C44016]',
+    dot: 'bg-[#F15A29]',
+    hint: 'Instant MFS'
+  },
+  {
+    id: 'Rocket',
+    label: 'Rocket',
+    labelBn: 'রকেট',
+    badgeBg: 'bg-[#8C3494]',
+    ring: 'border-[#8C3494] bg-[#8C3494]/6 text-[#6D2274]',
+    dot: 'bg-[#8C3494]',
+    hint: 'DBBL Mobile'
+  },
+  {
+    id: 'Upay',
+    label: 'Upay',
+    labelBn: 'উপায়',
+    badgeBg: 'bg-[#00529B]',
+    ring: 'border-[#00529B] bg-[#00529B]/6 text-[#003F77]',
+    dot: 'bg-[#00529B]',
+    hint: 'UCB Wallet'
+  },
+  {
+    id: 'Card',
+    label: 'Visa / MC',
+    labelBn: 'কার্ড',
+    badgeBg: 'bg-[#111114]',
+    ring: 'border-[#111114] bg-[#111114]/6 text-[#111114]',
+    dot: 'bg-[#111114]',
+    hint: 'Debit / Credit'
+  }
+];
 
 export default function CheckoutModal() {
   const {
@@ -33,7 +82,7 @@ export default function CheckoutModal() {
     t
   } = useShop();
 
-  // Form inputs (Pre-fills from authenticated customer if signed in)
+  // Form inputs (Pre-fills from authenticated customer or saved checkout profile)
   const [fullName, setFullName] = useState(() => {
     try {
       const user = JSON.parse(localStorage.getItem('azraq_customer_user') || 'null');
@@ -62,8 +111,10 @@ export default function CheckoutModal() {
   const [thana, setThana] = useState('');
   const [notes, setNotes] = useState('');
 
-  // Payment method: 'PAYMENTLY' | 'COD'
+  // Payment method: 'PAYMENTLY' | 'COD' and direct channel selection
   const [paymentMethod, setPaymentMethod] = useState('PAYMENTLY');
+  const [preferredChannel, setPreferredChannel] = useState('bKash');
+  const [showOrderItems, setShowOrderItems] = useState(false);
 
   // Checkout flow state: 'form' | 'handoff' | 'verifying' | 'paid_success' | 'pending_verification' | 'failed'
   const [checkoutStep, setCheckoutStep] = useState('form');
@@ -80,32 +131,56 @@ export default function CheckoutModal() {
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [formErrors, setFormErrors] = useState({});
 
-  // Auto-verify when redirected back from payment gateway
+  const selectedChannelMeta = PAYMENT_CHANNELS.find(c => c.id === preferredChannel) || PAYMENT_CHANNELS[0];
+
+  // Auto-verify when redirected back from Paymently (?payment_status=verifying&checkout_id=...&invoice_id=...)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const params = new URLSearchParams(window.location.search);
       const paymentStatus = params.get('payment_status');
-      const checkoutId = params.get('checkout_id');
-      if (checkoutId) {
+      const checkoutId = params.get('checkout_id') || sessionStorage.getItem('azraq_active_checkout_id');
+      const invoiceId = params.get('invoice_id') || sessionStorage.getItem('azraq_active_invoice_id');
+
+      if (paymentStatus && (checkoutId || invoiceId)) {
+        // Ensure checkout modal is visibly opened upon returning from Paymently redirect
+        setIsCheckoutOpen(true);
+
         if (paymentStatus === 'cancelled') {
           setErrorCode('CANCELLED');
-          setErrorMessage(t("You cancelled the payment on Paymently. Your cart items are preserved.", "পেমেন্ট বাতিল করা হয়েছে। আপনার কার্টের পণ্যগুলো সংরক্ষিত আছে।"));
+          setErrorMessage(t(
+            "You cancelled the payment on Paymently. Your cart items and details are safely preserved.",
+            "পেমেন্ট বাতিল করা হয়েছে। আপনার কার্টের পণ্য ও তথ্য সংরক্ষিত আছে।"
+          ));
           setCheckoutStep('failed');
           window.history.replaceState({}, '', window.location.pathname);
         } else if (paymentStatus === 'verifying') {
           setCheckoutStep('verifying');
-          verifyPaymentStatus({ checkoutId }).then(res => {
+          verifyPaymentStatus({ invoiceId, checkoutId }).then(res => {
             if (res.verified === true && res.status === 'PAID' && res.order) {
               recordConfirmedOrder(res.order);
               setConfirmedOrder(res.order);
               setVerifiedTransaction(res.transaction);
               setCheckoutStep('paid_success');
-              try { confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } }); } catch (e) { }
+              try {
+                sessionStorage.removeItem('azraq_active_checkout_id');
+                sessionStorage.removeItem('azraq_active_invoice_id');
+                confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+              } catch (e) { }
               showToast(t("Payment verified successfully via Paymently!", "পেমেন্ট সফলভাবে ভেরিফাই হয়েছে!"), 'success');
             } else if (res.status === 'PENDING' || res.status === 'AWAITING_PAYMENT') {
-              setPendingNotice(t("Payment has not yet cleared on Paymently. If you completed payment in your mobile wallet, please wait 30 seconds and click Check Again, or submit your TrxID below.", "পেমেন্টলি থেকে পেমেন্ট এখনো ক্লিয়ার হয়নি। অনুগ্রহ করে অপেক্ষা করে পুনরায় চেক করুন বা নিচে TrxID দিন।"));
-              setPaymentSession({ checkout_id: checkoutId, invoice_id: res.gateway_invoice_id || checkoutId, amount: res.total_payable });
+              setPendingNotice(t(
+                "Payment has not yet cleared on Paymently. If you completed payment in your mobile wallet, please wait 30 seconds and click Check Again, or enter your TrxID below.",
+                "পেমেন্টলি থেকে পেমেন্ট এখনো ক্লিয়ার হয়নি। অনুগ্রহ করে অপেক্ষা করে পুনরায় চেক করুন বা নিচে TrxID দিন।"
+              ));
+              setPaymentSession({
+                checkout_id: checkoutId || invoiceId,
+                invoice_id: res.gateway_invoice_id || invoiceId || checkoutId,
+                amount: res.total_payable || cartTotal,
+                preferred_channel: sessionStorage.getItem('azraq_active_channel') || preferredChannel,
+                payment_url: 'https://azraq.paymently.io/paymentlink/default/BDT',
+                is_fallback_link: false
+              });
               setCheckoutStep('handoff');
             } else {
               setErrorMessage(res.error || res.message || t("Payment could not be verified by the provider.", "পেমেন্ট ভেরিফাই করা যায়নি।"));
@@ -113,7 +188,7 @@ export default function CheckoutModal() {
             }
             window.history.replaceState({}, '', window.location.pathname);
           }).catch(err => {
-            setErrorMessage(err.message || t("Could not reach verification service. Please try clicking 'Check payment status' again.", "ভেরিফিকেশন সার্ভিসের সাথে যোগাযোগ করা যায়নি।"));
+            setErrorMessage(err.message || t("Could not reach verification service. Please try clicking 'Check Payment Status' again.", "ভেরিফিকেশন সার্ভিসের সাথে যোগাযোগ করা যায়নি।"));
             setCheckoutStep('failed');
           });
         }
@@ -143,18 +218,18 @@ export default function CheckoutModal() {
       navigator.clipboard.writeText(idToCopy);
     }
     setIsCopiedId(true);
-    showToast(t("Reference ID copied to clipboard!", "রেফারেন্স আইডি কপি করা হয়েছে!"), 'success');
+    showToast(t("Reference ID copied!", "রেফারেন্স আইডি কপি হয়েছে!"), 'success');
     setTimeout(() => setIsCopiedId(false), 2000);
   };
 
   // Copy exact payable amount
   const handleCopyAmount = () => {
-    const amt = String(paymentSession?.amount || cartTotal);
+    const amt = String(Math.round(Number(paymentSession?.amount || cartTotal)));
     if (navigator.clipboard) {
       navigator.clipboard.writeText(amt);
     }
     setIsCopiedAmount(true);
-    showToast(t("Amount copied to clipboard!", "টাকার পরিমাণ কপি করা হয়েছে!"), 'success');
+    showToast(t(`Amount ৳${amt} copied!`, `৳${amt} কপি করা হয়েছে!`), 'success');
     setTimeout(() => setIsCopiedAmount(false), 2000);
   };
 
@@ -182,7 +257,7 @@ export default function CheckoutModal() {
     setPendingNotice('');
 
     if (!validateForm()) {
-      showToast(t("Please fix the errors in the form", "অনুগ্রহ করে ফর্মের ভুলগুলো সংশোধন করুন"), 'error');
+      showToast(t("Please fill in your Name, 11-digit Phone, and Address", "অনুগ্রহ করে নাম, ১১ ডিজিটের মোবাইল নম্বর ও ঠিকানা দিন"), 'error');
       return;
     }
 
@@ -227,7 +302,7 @@ export default function CheckoutModal() {
         if (res.success && res.order) {
           recordConfirmedOrder(res.order);
           setConfirmedOrder(res.order);
-          setCheckoutStep('pending_verification'); // Explicit COD marked PENDING_COD
+          setCheckoutStep('pending_verification');
           showToast(t(`Order ${res.order.id} confirmed with Cash on Delivery!`, `অর্ডার ${res.order.id} ক্যাশ অন ডেলিভারিতে গৃহীত হয়েছে!`), 'success');
         } else {
           setErrorMessage(res.error || t("Failed to place Cash on Delivery order.", "ক্যাশ অন ডেলিভারিতে অর্ডার গ্রহণ করা যায়নি।"));
@@ -243,6 +318,7 @@ export default function CheckoutModal() {
         deliveryArea,
         promoCode: appliedPromo?.code || null,
         paymentMethod: 'PAYMENTLY',
+        preferredChannel,
         notes: notes.trim(),
         allowManualFallback: false
       });
@@ -250,43 +326,77 @@ export default function CheckoutModal() {
       setIsSubmitting(false);
 
       if (session.success) {
-        setPaymentSession(session);
-        if (session.payment_url && isTrustedPaymentUrl(session.payment_url)) {
-          showToast(t("Redirecting to Paymently secure checkout...", "পেমেন্টলি পেমেন্ট পেইজে নিয়ে যাওয়া হচ্ছে..."), 'info');
-          try {
-            sessionStorage.setItem('azraq_active_checkout_id', session.checkout_id);
-            if (session.invoice_id) sessionStorage.setItem('azraq_active_invoice_id', session.invoice_id);
-          } catch (e) { }
+        const enrichedSession = {
+          ...session,
+          amount: session.amount && session.amount > 0 ? session.amount : cartTotal,
+          preferred_channel: session.preferred_channel || preferredChannel
+        };
+        setPaymentSession(enrichedSession);
 
-          // Immediately transfer directly to the gateway payment link
-          window.location.href = session.payment_url;
+        try {
+          sessionStorage.setItem('azraq_active_checkout_id', enrichedSession.checkout_id);
+          if (enrichedSession.invoice_id) sessionStorage.setItem('azraq_active_invoice_id', enrichedSession.invoice_id);
+          sessionStorage.setItem('azraq_active_channel', enrichedSession.preferred_channel);
+        } catch (e) { }
+
+        // ONLY redirect immediately when Paymently returned a REAL dynamic pre-filled session
+        // (where customer name, email, and exact BDT amount are already locked on Paymently).
+        if (
+          !enrichedSession.is_fallback_link &&
+          enrichedSession.payment_url &&
+          isTrustedPaymentUrl(enrichedSession.payment_url)
+        ) {
+          showToast(
+            t(
+              `Opening Paymently with ${formatBdtAmount(enrichedSession.amount)} pre-filled...`,
+              `${formatBdtAmount(enrichedSession.amount)} সহ পেমেন্টলি চেকআউট ওপেন হচ্ছে...`
+            ),
+            'info'
+          );
+          window.location.href = enrichedSession.payment_url;
           return;
         }
 
-        setCheckoutStep('handoff'); // Fallback only if no direct URL returned
+        // If gateway API key isn't active yet on the server (static fallback link),
+        // NEVER blindly dump the user onto a blank form — show the Direct Handoff Screen
+        // with locked BDT amount, 1-click Copy, selected channel, and 1-click COD switch.
+        setCheckoutStep('handoff');
       } else {
         setErrorCode(session.code || 'GATEWAY_ERROR');
-        setErrorMessage(session.error || t("Unable to initiate payment session. Please retry or choose Cash on Delivery.", "পেমেন্ট সেশন শুরু করা যায়নি।"));
+        setErrorMessage(session.error || t("Unable to initiate online payment session. You can retry or confirm via Cash on Delivery.", "অনলাইন পেমেন্ট সেশন শুরু করা যায়নি। পুনরায় চেষ্টা করুন অথবা ক্যাশ অন ডেলিভারি নিন।"));
         setCheckoutStep('failed');
       }
 
     } catch (err) {
       setIsSubmitting(false);
 
-      // 1. If customer selected online payment, directly open the Paymently merchant checkout portal
+      // Online payment API rejected (e.g. GATEWAY_CREDENTIALS_MISSING):
+      // Show clean Direct Payment Handoff with locked amount & TrxID/COD options instead of blind blank redirect
       if (paymentMethod !== 'COD') {
         const fallbackId = `AZQ-CHK-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+        const fallbackSession = {
+          checkout_id: fallbackId,
+          invoice_id: fallbackId,
+          amount: cartTotal,
+          currency: 'BDT',
+          preferred_channel: preferredChannel,
+          payment_url: 'https://azraq.paymently.io/paymentlink/default/BDT',
+          merchant_name: 'AZRAQ',
+          is_fallback_link: true,
+          fallback_reason: err?.code || 'GATEWAY_UNAVAILABLE',
+          requires_manual_trx: true
+        };
+        setPaymentSession(fallbackSession);
         try {
           sessionStorage.setItem('azraq_active_checkout_id', fallbackId);
           sessionStorage.setItem('azraq_active_invoice_id', fallbackId);
+          sessionStorage.setItem('azraq_active_channel', preferredChannel);
         } catch (e) { }
-
-        showToast(t("Opening Paymently secure checkout...", "পেমেন্টলি পেমেন্ট পেইজে নিয়ে যাওয়া হচ্ছে..."), 'info');
-        window.location.href = 'https://azraq.paymently.io/paymentlink/default/BDT';
+        setCheckoutStep('handoff');
         return;
       }
 
-      // 2. If Cash on Delivery, confirm order immediately so customer is never blocked
+      // Cash on Delivery fallback so customer is never blocked
       const orderId = `AZQ-ORD-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
       const trackingToken = `trk_${Date.now().toString(36).toUpperCase()}_${Math.random().toString(36).substring(2, 10)}`;
       const codOrder = {
@@ -303,6 +413,7 @@ export default function CheckoutModal() {
         subtotal: cartSubtotal,
         delivery_fee: deliveryFee,
         discount: appliedPromo ? (appliedPromo.code === 'AZRAQ10' ? Math.round(cartSubtotal * 0.1) : 200) : 0,
+        total: cartTotal,
         total_amount: cartTotal,
         currency: 'BDT',
         payment_method: 'COD',
@@ -324,7 +435,12 @@ export default function CheckoutModal() {
       showToast(t("Untrusted payment URL detected. Link blocked for security.", "নিরাপত্তাজনিত কারণে লিংকটি ব্লক করা হয়েছে।"), 'error');
       return;
     }
-    window.location.href = paymentSession.payment_url;
+    if (paymentSession.is_fallback_link) {
+      // Open static portal in a new tab so customer keeps exact amount & TrxID form right here
+      window.open(paymentSession.payment_url, '_blank', 'noopener,noreferrer');
+    } else {
+      window.location.href = paymentSession.payment_url;
+    }
   };
 
   // Check payment status with backend & Paymently
@@ -346,6 +462,7 @@ export default function CheckoutModal() {
       items: cart,
       deliveryArea,
       promoCode: appliedPromo?.code || null,
+      preferredChannel: paymentSession.preferred_channel || preferredChannel,
       notes: notes.trim()
     };
 
@@ -359,7 +476,6 @@ export default function CheckoutModal() {
 
       setIsSubmitting(false);
 
-      // ONLY treat as paid success when verified is explicitly true and status is PAID!
       if (res.verified === true && res.status === 'PAID' && res.order) {
         recordConfirmedOrder(res.order);
         setConfirmedOrder(res.order);
@@ -370,11 +486,10 @@ export default function CheckoutModal() {
         } catch (e) { }
         showToast(t("Payment verified successfully via Paymently!", "পেমেন্ট সফলভাবে ভেরিফাই হয়েছে!"), 'success');
       } else if (res.status === 'PENDING' || res.status === 'AWAITING_PAYMENT') {
-        // Clear pending notice: do NOT mark as paid!
         setPendingNotice(
           t(
-            "Payment has not yet cleared on Paymently. If you completed payment in your bKash/Nagad app, please wait 30 seconds and click Check Again, or submit your TrxID below.",
-            "পেমেন্টলি থেকে পেমেন্ট ক্লিয়ারেন্স এখনো পাওয়া যায়নি। আপনি যদি পেমেন্ট করে থাকেন তবে ৩০ সেকেন্ড অপেক্ষা করে পুনরায় চেক করুন বা নিচে TrxID দিন।"
+            "Payment has not yet cleared on Paymently. If you completed payment in your bKash/Nagad app, wait 30 seconds and check again, or paste your TrxID below.",
+            "পেমেন্টলি থেকে পেমেন্ট ক্লিয়ারেন্স এখনো পাওয়া যায়নি। আপনি পেমেন্ট করে থাকলে ৩০ সেকেন্ড অপেক্ষা করে আবার চেক করুন বা নিচে TrxID দিন।"
           )
         );
       } else if (res.status === 'FAILED' || res.status === 'CANCELLED') {
@@ -382,13 +497,13 @@ export default function CheckoutModal() {
         setCheckoutStep('failed');
       } else {
         setPendingNotice(
-          res.message || t("Payment verification pending. If you paid via merchant link, please submit your TrxID.", "পেমেন্ট ভেরিফিকেশন অপেক্ষমান।")
+          res.message || t("Payment verification pending. If you paid via merchant link, please enter your TrxID below.", "পেমেন্ট ভেরিফিকেশন অপেক্ষমান। অনুগ্রহ করে নিচে TrxID জমা দিন।")
         );
       }
     } catch (err) {
       setIsSubmitting(false);
       setPendingNotice(
-        t("Could not reach verification service. Please try clicking 'Check payment status' again.", "ভেরিফিকেশন সার্ভিসের সাথে যোগাযোগ করা যায়নি। পুনরায় চেষ্টা করুন।")
+        t("Could not reach verification service. Please try checking again or submit your TrxID.", "ভেরিফিকেশন সার্ভিসের সাথে যোগাযোগ করা যায়নি। পুনরায় চেষ্টা করুন।")
       );
     }
   };
@@ -418,6 +533,7 @@ export default function CheckoutModal() {
       items: cart,
       deliveryArea,
       promoCode: appliedPromo?.code || null,
+      preferredChannel: paymentSession?.preferred_channel || preferredChannel,
       notes: notes.trim()
     };
 
@@ -435,12 +551,10 @@ export default function CheckoutModal() {
         recordConfirmedOrder(res.order);
         setConfirmedOrder(res.order);
         setVerifiedTransaction(res.transaction);
-        // If provider verified it as paid:
         if (res.verified === true && res.status === 'PAID') {
           setCheckoutStep('paid_success');
           try { confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } }); } catch (e) { }
         } else {
-          // Keep strictly as PENDING_VERIFICATION (never claim paid!)
           setCheckoutStep('pending_verification');
         }
         showToast(
@@ -481,7 +595,7 @@ export default function CheckoutModal() {
       if (res.success && res.order) {
         recordConfirmedOrder(res.order);
         setConfirmedOrder(res.order);
-        setCheckoutStep('pending_verification'); // COD order placed
+        setCheckoutStep('pending_verification');
         showToast(t(`Order ${res.order.id} confirmed with Cash on Delivery!`, `অর্ডার ${res.order.id} ক্যাশ অন ডেলিভারিতে সফল হয়েছে!`), 'success');
       } else {
         setErrorCode(res.code || 'COD_FAILED');
@@ -506,6 +620,7 @@ export default function CheckoutModal() {
         subtotal: cartSubtotal,
         delivery_fee: deliveryFee,
         discount: appliedPromo ? (appliedPromo.code === 'AZRAQ10' ? Math.round(cartSubtotal * 0.1) : 200) : 0,
+        total: cartTotal,
         total_amount: cartTotal,
         currency: 'BDT',
         payment_method: 'COD',
@@ -520,7 +635,7 @@ export default function CheckoutModal() {
     }
   };
 
-  // Cancel checkout with confirmation (providing cancel_token and phone proof of ownership)
+  // Cancel checkout with confirmation
   const handleConfirmCancel = async () => {
     setIsSubmitting(true);
     try {
@@ -541,20 +656,24 @@ export default function CheckoutModal() {
   };
 
   const displayTotal = paymentSession?.amount ? formatBdtAmount(paymentSession.amount) : formatBdtAmount(cartTotal);
+  const confirmedTotal = confirmedOrder?.total ?? confirmedOrder?.total_amount ?? cartTotal;
+  const confirmedTrxId = confirmedOrder?.gateway_transaction_id || confirmedOrder?.transaction_id || verifiedTransaction?.transaction_id;
+  const totalQty = cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+  const activeChannel = PAYMENT_CHANNELS.find(c => c.id === (paymentSession?.preferred_channel || preferredChannel)) || selectedChannelMeta;
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden animate-in fade-in duration-200 select-none"
+      className="fixed inset-0 z-50 bg-[#111114]/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden animate-in fade-in duration-200 select-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="checkout-modal-title"
     >
       {/* Modal Surface */}
       <div
-        className="relative w-full max-w-xl bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col my-auto border border-slate-200"
+        className="relative w-full max-w-xl bg-white rounded-t-[26px] sm:rounded-[26px] shadow-2xl overflow-hidden max-h-[93dvh] flex flex-col my-auto border border-[#ECEAF3]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Accessible live region for status announcements */}
+        {/* Accessible live region */}
         <div className="sr-only" aria-live="polite">
           {isCopiedId && t("Reference ID copied to clipboard", "রেফারেন্স আইডি কপি হয়েছে")}
           {isCopiedAmount && t("Amount copied to clipboard", "টাকার পরিমাণ কপি হয়েছে")}
@@ -563,38 +682,102 @@ export default function CheckoutModal() {
         </div>
 
         {/* Modal Top Bar */}
-        <div className="flex items-center justify-between px-6 py-4 bg-white text-slate-900 border-b border-slate-200">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 bg-white border-b border-[#EFEFF5]">
           <div className="flex items-center gap-2.5">
-            <img src="/branding/azraq-icon.png" alt="AZRAQ Shop" className="w-5 h-5 object-contain shrink-0" />
-            <h2 id="checkout-modal-title" className="text-xs font-semibold tracking-wide text-slate-900 uppercase flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#185ADB]"></span>
-              AZRAQ • {t("SECURE CHECKOUT", "নিরাপদ চেকআউট")}
-            </h2>
+            <AzraqBrandSymbol size="xs" />
+            <div className="flex items-center gap-2">
+              <h2 id="checkout-modal-title" className="text-xs font-extrabold tracking-[0.06em] text-[#111114] uppercase">
+                {t("Direct Checkout", "ডাইরেক্ট চেকআউট")}
+              </h2>
+              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[10px] font-semibold text-emerald-700">
+                <Lock className="w-2.5 h-2.5" />
+                SSL
+              </span>
+            </div>
           </div>
           <button
             onClick={handleClose}
             aria-label={t("Close checkout", "বন্ধ করুন")}
-            className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors focus:outline-none"
+            className="w-8 h-8 rounded-full bg-[#F6F4FE] hover:bg-[#EAE5FC] flex items-center justify-center text-[#52525B] hover:text-[#111114] transition-colors focus:outline-none"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* ==================================================================== */}
-        {/* STEP 1: CUSTOMER & DELIVERY DETAILS FORM                             */}
+        {/* STEP 1: STREAMLINED DIRECT CHECKOUT FORM                             */}
         {/* ==================================================================== */}
         {checkoutStep === 'form' && (
           <div className="overflow-y-auto flex-1">
-            <div className="p-5 sm:p-6 bg-slate-50 border-b border-slate-200">
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900">
-                {t("Complete Your Order", "অর্ডার সম্পন্ন করুন")}
-              </h3>
-              <p className="text-xs text-slate-600 mt-0.5">
-                {t(
-                  "Pay securely with bKash, Nagad, Rocket, or Card via Paymently, or choose Cash on Delivery.",
-                  "বিকাশ, নগদ, রকেট, কার্ড অথবা ক্যাশ অন ডেলিভারিতে অর্ডার করুন।"
+            {/* Instant Locked Payable Amount Banner (Always Visible at Top) */}
+            <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-[#111114] via-[#1C1830] to-[#271C4B] text-white">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#C4B5FD] block">
+                    {t("Exact Payable Amount", "সর্বমোট পরিশোধযোগ্য")}
+                  </span>
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="text-2xl sm:text-[26px] font-extrabold tracking-tight tabular-nums text-white">
+                      {formatBdtAmount(cartTotal)}
+                    </span>
+                    {deliveryFee === 0 ? (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
+                        {t("FREE Delivery", "ফ্রি ডেলিভারি")}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-white/70">
+                        {t(`incl. ৳${deliveryFee} delivery`, `ডেলিভারি ৳${deliveryFee} সহ`)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Expandable Bag Preview Button */}
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowOrderItems(v => !v)}
+                    className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] font-semibold text-white flex items-center gap-1.5 transition-colors shrink-0"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5 text-[#C4B5FD]" />
+                    <span>{totalQty} {t(totalQty === 1 ? 'Item' : 'Items', 'টি পণ্য')}</span>
+                    {showOrderItems ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </button>
                 )}
-              </p>
+              </div>
+
+              {/* Collapsible Itemized Breakdown */}
+              {showOrderItems && cart.length > 0 && (
+                <div className="mt-3 pt-3 border-t border-white/10 space-y-2 max-h-40 overflow-y-auto no-scrollbar">
+                  {cart.map((item, idx) => (
+                    <div key={`${item.product?.id || idx}-${item.variant}-${idx}`} className="flex items-center gap-2.5 text-xs">
+                      <div className="w-9 h-9 rounded-lg bg-white overflow-hidden shrink-0">
+                        <ProductImage
+                          src={item.product?.main_image}
+                          alt={item.product?.name || 'Product'}
+                          fit="cover"
+                          aspectRatio="square"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-white truncate">{item.product?.name || 'Item'}</p>
+                        <p className="text-[10px] text-white/65">
+                          {item.variant || 'Standard'} × {item.quantity}
+                        </p>
+                      </div>
+                      <span className="font-bold text-white tabular-nums shrink-0">
+                        ৳{((item.product?.price || 0) * item.quantity).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                  {appliedPromo && (
+                    <div className="pt-1.5 border-t border-white/10 flex justify-between text-[11px] text-emerald-300 font-semibold">
+                      <span>Promo ({appliedPromo.code})</span>
+                      <span>-৳{appliedPromo.discount}</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {errorMessage && (
@@ -606,33 +789,160 @@ export default function CheckoutModal() {
 
             <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5" noValidate>
 
-              {/* Section 1: Customer Details */}
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-1 border-b border-slate-200">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-900 flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-[#185ADB] text-white flex items-center justify-center text-[10px] font-bold">1</span>
-                    {t("Delivery Details", "ডেলিভারি বিবরণ")}
+              {/* SECTION 1: PAYMENT METHOD & DIRECT CHANNEL PICKER (FRONT & CENTER!) */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold uppercase tracking-[0.08em] text-[#111114] flex items-center gap-2">
+                    <span className="w-5 h-5 rounded-full bg-[#7C3AED] text-white flex items-center justify-center text-[10px] font-bold">1</span>
+                    {t("How would you like to pay?", "কিসের মাধ্যমে পেমেন্ট করবেন?")}
                   </span>
-                  <span className="text-[11px] text-slate-500">* {t("Required", "বাধ্যতামূলক")}</span>
+                  <span className="text-[10px] font-semibold text-[#7C3AED] flex items-center gap-1">
+                    <Sparkles className="w-3 h-3" />
+                    {t("Auto Amount", "অটো অ্যামাউন্ট")}
+                  </span>
+                </div>
+
+                {/* Primary Mode Switch: Online Pay vs COD */}
+                <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label={t("Payment Method", "পেমেন্ট মাধ্যম")}>
+                  <div
+                    role="radio"
+                    tabIndex={0}
+                    aria-checked={paymentMethod === 'PAYMENTLY'}
+                    onClick={() => setPaymentMethod('PAYMENTLY')}
+                    onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && setPaymentMethod('PAYMENTLY')}
+                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all focus:outline-none ${
+                      paymentMethod === 'PAYMENTLY'
+                        ? 'border-[#7C3AED] bg-[#F6F4FE] shadow-xs'
+                        : 'border-[#ECEAF3] bg-white hover:border-[#D4CEEC]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold text-xs text-[#111114] flex items-center gap-1.5">
+                        <Smartphone className="w-3.5 h-3.5 text-[#7C3AED]" />
+                        {t("Online Pay", "অনলাইন পেমেন্ট")}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#7C3AED] text-white">
+                        {t("Instant", "ইনস্ট্যান্ট")}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#52525B] mt-1 leading-snug">
+                      {t("bKash, Nagad, Rocket, Upay, Card", "বিকাশ, নগদ, রকেট, উপায়, কার্ড")}
+                    </p>
+                  </div>
+
+                  <div
+                    role="radio"
+                    tabIndex={0}
+                    aria-checked={paymentMethod === 'COD'}
+                    onClick={() => setPaymentMethod('COD')}
+                    onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && setPaymentMethod('COD')}
+                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all focus:outline-none ${
+                      paymentMethod === 'COD'
+                        ? 'border-[#111114] bg-[#F8FAFC] shadow-xs'
+                        : 'border-[#ECEAF3] bg-white hover:border-[#D4CEEC]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold text-xs text-[#111114] flex items-center gap-1.5">
+                        <Banknote className="w-3.5 h-3.5 text-emerald-600" />
+                        {t("Cash on Delivery", "ক্যাশ অন ডেলিভারি")}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-800">
+                        ৳0 Adv
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#52525B] mt-1 leading-snug">
+                      {t("Pay cash at your doorstep", "পণ্য হাতে পেয়ে টাকা দিন")}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Direct Channel Selector (When Online Pay is chosen) */}
+                {paymentMethod === 'PAYMENTLY' ? (
+                  <div className="p-3.5 rounded-2xl bg-[#F6F4FE]/75 border border-[#E7E2FA] space-y-2.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-[#111114]">
+                        {t("Select Payment Wallet / Card:", "পেমেন্ট মাধ্যম সিলেক্ট করুন:")}
+                      </span>
+                      <span className="font-bold text-[#7C3AED] tabular-nums">
+                        {formatBdtAmount(cartTotal)}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={t("Payment Channel", "পেমেন্ট চ্যানেল")}>
+                      {PAYMENT_CHANNELS.map((ch) => {
+                        const isActive = preferredChannel === ch.id;
+                        return (
+                          <button
+                            key={ch.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={isActive}
+                            onClick={() => setPreferredChannel(ch.id)}
+                            className={`py-2 px-1 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 focus:outline-none ${
+                              isActive
+                                ? `${ch.ring} border-2 shadow-2xs scale-[1.02]`
+                                : 'border-[#E6E3F0] bg-white hover:bg-[#FAF9FF] text-[#3F3F46]'
+                            }`}
+                          >
+                            <span className={`w-2 h-2 rounded-full ${ch.dot}`} />
+                            <span className="text-[10.5px] font-extrabold leading-none">{ch.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center gap-2 text-[11px] text-[#52525B] bg-white/90 rounded-xl px-3 py-2 border border-[#ECEAF3]">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#7C3AED] shrink-0" />
+                      <span>
+                        {t(
+                          `Selected: ${selectedChannelMeta.label} · Exact ${formatBdtAmount(cartTotal)} will be sent directly to Paymently.`,
+                          `সিলেক্টেড: ${selectedChannelMeta.labelBn} · সঠিক ${formatBdtAmount(cartTotal)} সরাসরি পেমেন্টলিতে পাঠানো হবে।`
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2.5 p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 text-xs text-emerald-900">
+                    <Banknote className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>
+                      {t(
+                        `Pay ${formatBdtAmount(cartTotal)} in cash when your parcel arrives. No advance required.`,
+                        `পণ্য হাতে পেয়ে ${formatBdtAmount(cartTotal)} নগদ পরিশোধ করুন — কোন অগ্রিম লাগবে না।`
+                      )}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* SECTION 2: FAST DELIVERY DETAILS (ONE-TIME ENTRY) */}
+              <div className="space-y-3 pt-1 border-t border-[#EFEFF5]">
+                <div className="flex items-center justify-between pt-2">
+                  <span className="text-xs font-extrabold uppercase tracking-[0.08em] text-[#111114] flex items-center gap-2">
+                    <span className="w-5 h-5 rounded-full bg-[#111114] text-white flex items-center justify-center text-[10px] font-bold">2</span>
+                    {t("Delivery Details", "ডেলিভারি তথ্য")}
+                  </span>
+                  <span className="text-[10px] text-[#71717A]">{t("Saved for faster checkout", "পরবর্তী অর্ডারের জন্য সেভ থাকবে")}</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="customer-name" className="block text-xs font-semibold text-slate-800 mb-1">
+                    <label htmlFor="customer-name" className="block text-[11px] font-bold text-[#27272A] mb-1">
                       {t("Full Name", "পূর্ণ নাম")} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       id="customer-name"
                       type="text"
                       required
+                      autoComplete="name"
                       placeholder="e.g. Istihad Ahmed"
                       value={fullName}
                       onChange={(e) => {
                         setFullName(e.target.value);
                         if (formErrors.fullName) setFormErrors(prev => ({ ...prev, fullName: null }));
                       }}
-                      className={`w-full px-3.5 py-2.5 rounded-lg border text-xs text-slate-900 bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-[#185ADB]/20 focus:border-[#185ADB] ${
-                        formErrors.fullName ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 hover:border-slate-300'
+                      className={`w-full px-3.5 py-2.5 rounded-xl border text-xs text-[#111114] bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/20 focus:border-[#7C3AED] ${
+                        formErrors.fullName ? 'border-rose-400 bg-rose-50/30' : 'border-[#E4E4EA] hover:border-[#C7C5D6]'
                       }`}
                     />
                     {formErrors.fullName && (
@@ -641,61 +951,34 @@ export default function CheckoutModal() {
                   </div>
 
                   <div>
-                    <label htmlFor="customer-phone" className="block text-xs font-semibold text-slate-800 mb-1">
+                    <label htmlFor="customer-phone" className="block text-[11px] font-bold text-[#27272A] mb-1">
                       {t("Mobile Number", "মোবাইল নম্বর")} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       id="customer-phone"
                       type="tel"
                       required
+                      autoComplete="tel"
                       placeholder="017XXXXXXXX"
                       value={phone}
                       onChange={(e) => {
                         setPhone(e.target.value);
                         if (formErrors.phone) setFormErrors(prev => ({ ...prev, phone: null }));
                       }}
-                      className={`w-full px-3.5 py-2.5 rounded-lg border text-xs text-slate-900 bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-[#185ADB]/20 focus:border-[#185ADB] ${
-                        formErrors.phone ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 hover:border-slate-300'
+                      className={`w-full px-3.5 py-2.5 rounded-xl border text-xs text-[#111114] bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/20 focus:border-[#7C3AED] ${
+                        formErrors.phone ? 'border-rose-400 bg-rose-50/30' : 'border-[#E4E4EA] hover:border-[#C7C5D6]'
                       }`}
                     />
                     {formErrors.phone && (
                       <p className="text-[11px] text-rose-600 mt-1">{formErrors.phone}</p>
                     )}
                   </div>
-
-                  <div>
-                    <label htmlFor="customer-email" className="block text-xs font-semibold text-slate-800 mb-1">
-                      {t("Email Address", "ইমেইল")} <span className="text-slate-500 font-normal">({t("Optional for receipt", "ঐচ্ছিক")})</span>
-                    </label>
-                    <input
-                      id="customer-email"
-                      type="email"
-                      placeholder="e.g. name@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 hover:border-slate-300 text-xs text-slate-900 bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-[#185ADB]/20 focus:border-[#185ADB]"
-                    />
-                  </div>
                 </div>
 
+                {/* Delivery Area + City */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="customer-city" className="block text-xs font-semibold text-slate-800 mb-1">
-                      {t("City / District", "শহর / জেলা")} <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="customer-city"
-                      type="text"
-                      required
-                      placeholder="e.g. Dhaka"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 hover:border-slate-300 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#185ADB]/20 focus:border-[#185ADB]"
-                    />
-                  </div>
-
-                  <div>
-                    <span className="block text-xs font-semibold text-slate-800 mb-1">
+                    <span className="block text-[11px] font-bold text-[#27272A] mb-1">
                       {t("Delivery Area", "ডেলিভারি এরিয়া")}
                     </span>
                     <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("Delivery Area", "ডেলিভারি এরিয়া")}>
@@ -704,220 +987,136 @@ export default function CheckoutModal() {
                         role="radio"
                         aria-checked={deliveryArea === 'inside'}
                         onClick={() => setDeliveryArea('inside')}
-                        className={`py-2 px-2.5 rounded-lg border text-xs font-semibold transition-colors text-center focus:outline-none focus:ring-2 focus:ring-[#185ADB] ${
+                        className={`py-2 px-2 rounded-xl border text-[11px] font-bold transition-all text-center focus:outline-none ${
                           deliveryArea === 'inside'
-                            ? 'border-[#185ADB] bg-[#185ADB] text-white shadow-xs'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                            ? 'border-[#7C3AED] bg-[#7C3AED] text-white shadow-2xs'
+                            : 'border-[#E4E4EA] bg-[#F8F7FC] text-[#3F3F46] hover:bg-[#F0EDFA]'
                         }`}
                       >
-                        {t("Inside Dhaka (৳80)", "ঢাকার ভেতর (৳৮০)")}
+                        {cartSubtotal >= 3000
+                          ? t("Inside Dhaka (FREE)", "ঢাকার ভেতর (ফ্রি)")
+                          : t("Inside Dhaka (৳80)", "ঢাকার ভেতর (৳৮০)")}
                       </button>
                       <button
                         type="button"
                         role="radio"
                         aria-checked={deliveryArea === 'outside'}
                         onClick={() => setDeliveryArea('outside')}
-                        className={`py-2 px-2.5 rounded-lg border text-xs font-semibold transition-colors text-center focus:outline-none focus:ring-2 focus:ring-[#185ADB] ${
+                        className={`py-2 px-2 rounded-xl border text-[11px] font-bold transition-all text-center focus:outline-none ${
                           deliveryArea === 'outside'
-                            ? 'border-[#185ADB] bg-[#185ADB] text-white shadow-xs'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                            ? 'border-[#7C3AED] bg-[#7C3AED] text-white shadow-2xs'
+                            : 'border-[#E4E4EA] bg-[#F8F7FC] text-[#3F3F46] hover:bg-[#F0EDFA]'
                         }`}
                       >
-                        {t("Outside Dhaka (৳150)", "ঢাকার বাইরে (৳১৫০)")}
+                        {cartSubtotal >= 3000
+                          ? t("Outside Dhaka (FREE)", "ঢাকার বাইরে (ফ্রি)")
+                          : t("Outside Dhaka (৳150)", "ঢাকার বাইরে (৳১৫০)")}
                       </button>
                     </div>
                   </div>
+
+                  <div>
+                    <label htmlFor="customer-city" className="block text-[11px] font-bold text-[#27272A] mb-1">
+                      {t("City / District", "শহর / জেলা")}
+                    </label>
+                    <input
+                      id="customer-city"
+                      type="text"
+                      placeholder="e.g. Dhaka"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-[#E4E4EA] hover:border-[#C7C5D6] text-xs text-[#111114] bg-white focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/20 focus:border-[#7C3AED]"
+                    />
+                  </div>
                 </div>
 
+                {/* Delivery Address */}
                 <div>
-                  <label htmlFor="customer-address" className="block text-xs font-semibold text-slate-800 mb-1">
-                    {t("Detailed Delivery Address", "সম্পূর্ণ ঠিকানা")} <span className="text-rose-500">*</span>
+                  <label htmlFor="customer-address" className="block text-[11px] font-bold text-[#27272A] mb-1">
+                    {t("Full Delivery Address", "সম্পূর্ণ ঠিকানা")} <span className="text-rose-500">*</span>
                   </label>
                   <textarea
                     id="customer-address"
                     required
                     rows="2"
-                    placeholder="House / Flat #, Road #, Area, Landmarks"
+                    autoComplete="street-address"
+                    placeholder={t("House / Flat #, Road #, Area, Landmark", "বাসা/ফ্ল্যাট নং, রোড নং, এলাকা")}
                     value={address}
                     onChange={(e) => {
                       setAddress(e.target.value);
                       if (formErrors.address) setFormErrors(prev => ({ ...prev, address: null }));
                     }}
-                    className={`w-full px-3.5 py-2.5 rounded-lg border text-xs text-slate-900 bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-[#185ADB]/20 focus:border-[#185ADB] ${
-                      formErrors.address ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 hover:border-slate-300'
+                    className={`w-full px-3.5 py-2 rounded-xl border text-xs text-[#111114] bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/20 focus:border-[#7C3AED] ${
+                      formErrors.address ? 'border-rose-400 bg-rose-50/30' : 'border-[#E4E4EA] hover:border-[#C7C5D6]'
                     }`}
                   />
                   {formErrors.address && (
                     <p className="text-[11px] text-rose-600 mt-1">{formErrors.address}</p>
                   )}
                 </div>
-              </div>
 
-              {/* Section 2: Payment Method */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between pb-1 border-b border-slate-200">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-900 flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-[#185ADB] text-white flex items-center justify-center text-[10px] font-bold">2</span>
-                    {t("Payment Method", "পেমেন্ট মাধ্যম")}
-                  </span>
-                  <span className="text-[10px] text-slate-500 flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>256-Bit SSL Protection</span>
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label={t("Payment Method", "পেমেন্ট মাধ্যম")}>
-                  {/* Option 1: Paymently Digital Gateway */}
-                  <div
-                    role="radio"
-                    tabIndex={0}
-                    aria-checked={paymentMethod === 'PAYMENTLY'}
-                    onClick={() => setPaymentMethod('PAYMENTLY')}
-                    onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && setPaymentMethod('PAYMENTLY')}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition-colors flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-[#185ADB] ${
-                      paymentMethod === 'PAYMENTLY'
-                        ? 'border-[#185ADB] bg-blue-50/40 ring-1 ring-[#185ADB] shadow-xs'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-xs text-slate-900">
-                          Paymently Gateway
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md text-[9px] font-bold bg-[#185ADB] text-white">
-                          Online
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        bKash, Nagad, Rocket, Upay & Cards
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1 pt-2.5">
-                      <span className="px-1.5 py-0.5 rounded bg-[#E2136E] text-white font-bold text-[9px]">bKash</span>
-                      <span className="px-1.5 py-0.5 rounded bg-[#F7941D] text-white font-bold text-[9px]">Nagad</span>
-                      <span className="px-1.5 py-0.5 rounded bg-[#8C3494] text-white font-bold text-[9px]">Rocket</span>
-                      <span className="px-1.5 py-0.5 rounded bg-slate-800 text-white font-bold text-[9px]">Cards</span>
-                    </div>
-                  </div>
-
-                  {/* Option 2: Cash on Delivery (COD) */}
-                  <div
-                    role="radio"
-                    tabIndex={0}
-                    aria-checked={paymentMethod === 'COD'}
-                    onClick={() => setPaymentMethod('COD')}
-                    onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && setPaymentMethod('COD')}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition-colors flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-[#185ADB] ${
-                      paymentMethod === 'COD'
-                        ? 'border-slate-900 bg-slate-50 ring-1 ring-slate-900 shadow-xs'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-xs text-slate-900 flex items-center gap-1.5">
-                          <Banknote className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Cash on Delivery</span>
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md text-[9px] font-bold bg-slate-200 text-slate-800">
-                          Doorstep
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        Pay in cash when parcel is delivered
-                      </p>
-                    </div>
-
-                    <div className="pt-2.5">
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                        Zero Advance Fee
-                      </span>
-                    </div>
-                  </div>
+                {/* Optional Receipt Email (Single compact row) */}
+                <div>
+                  <label htmlFor="customer-email" className="block text-[11px] font-semibold text-[#52525B] mb-1">
+                    {t("Email for E-Receipt", "ইমেইল রিসিট")} <span className="text-[#A1A1AA] font-normal">({t("Optional", "ঐচ্ছিক")})</span>
+                  </label>
+                  <input
+                    id="customer-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="name@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#E4E4EA] hover:border-[#C7C5D6] text-xs text-[#111114] bg-white focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/20 focus:border-[#7C3AED]"
+                  />
                 </div>
               </div>
 
-              {/* Itemized Order Review */}
-              {cart.length > 0 && (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-900 pb-1.5 border-b border-slate-200">
-                    <span className="flex items-center gap-1.5">
-                      <ShoppingBag className="w-3.5 h-3.5 text-[#185ADB]" />
-                      <span>{t("Order Review", "অর্ডার রিভিউ")} ({cart.length} {t("items", "টি পণ্য")})</span>
-                    </span>
-                  </div>
-                  <div className="max-h-40 overflow-y-auto space-y-2 pr-1 no-scrollbar">
-                    {cart.map((item, idx) => (
-                      <div key={`${item.product?.id || idx}-${item.variant}-${idx}`} className="flex items-center gap-2.5 text-xs">
-                        <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 p-0.5 flex-shrink-0 flex items-center justify-center overflow-hidden">
-                          <ProductImage
-                            src={item.product?.main_image}
-                            alt={item.product?.name || 'Product'}
-                            fit="contain"
-                            aspectRatio="square"
-                          />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-slate-900 truncate" title={item.product?.name}>
-                            {item.product?.name || 'Item'}
-                          </p>
-                          <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-0.5">
-                            <span className="px-1.5 py-0.2 rounded bg-slate-200 font-medium text-slate-800">
-                              {item.variant || 'Standard'}
-                            </span>
-                            <span>× {item.quantity}</span>
-                          </div>
-                        </div>
-                        <div className="text-right flex-shrink-0 font-bold text-slate-900">
-                          ৳{((item.product?.price || 0) * item.quantity).toLocaleString()}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+              {/* Compact Pricing Recap */}
+              <div className="p-3.5 rounded-2xl bg-[#F6F4FE]/65 border border-[#ECEAF3] text-xs space-y-1.5">
+                <div className="flex justify-between text-[#52525B]">
+                  <span>{t("Subtotal", "সাবটোটাল")} ({totalQty} {t("items", "টি পণ্য")})</span>
+                  <span className="font-semibold text-[#111114] tabular-nums">৳{cartSubtotal.toLocaleString()}</span>
                 </div>
-              )}
-
-              {/* Order Summary Recap */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
-                <div className="flex justify-between text-slate-500">
-                  <span>{t("Subtotal", "সাবটোটাল")} ({cart.length} {t("items", "আইটেম")})</span>
-                  <span className="font-medium text-slate-900">৳{cartSubtotal.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between text-slate-500">
-                  <span>{t("Delivery Fee", "ডেলিভারি চার্জ")}</span>
-                  <span>{deliveryFee === 0 ? <strong className="text-emerald-600">FREE</strong> : `৳${deliveryFee}`}</span>
+                <div className="flex justify-between text-[#52525B]">
+                  <span>{t("Delivery Charge", "ডেলিভারি চার্জ")}</span>
+                  <span className="tabular-nums">
+                    {deliveryFee === 0 ? <strong className="text-emerald-600">FREE</strong> : `৳${deliveryFee}`}
+                  </span>
                 </div>
                 {appliedPromo && (
-                  <div className="flex justify-between text-emerald-600 font-medium">
-                    <span>Promo Discount ({appliedPromo.code})</span>
-                    <span>-৳{appliedPromo.discount}</span>
+                  <div className="flex justify-between text-emerald-600 font-semibold">
+                    <span>Promo ({appliedPromo.code})</span>
+                    <span className="tabular-nums">-৳{appliedPromo.discount}</span>
                   </div>
                 )}
-                <div className="pt-2.5 border-t border-slate-200 flex justify-between items-baseline text-sm font-bold text-slate-900">
-                  <span>{t("Total Payable", "মোট প্রদেয়")}</span>
-                  <span className="text-base font-bold text-[#185ADB]">{formatBdtAmount(cartTotal)}</span>
+                <div className="pt-2 border-t border-[#E4E0F5] flex justify-between items-baseline font-extrabold text-[#111114]">
+                  <span>{t("Total Payable", "সর্বমোট প্রদেয়")}</span>
+                  <span className="text-base text-[#7C3AED] tabular-nums">{formatBdtAmount(cartTotal)}</span>
                 </div>
               </div>
 
-              {/* Form Primary Action */}
+              {/* Direct Primary Action CTA */}
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3.5 px-6 rounded-xl bg-[#185ADB] hover:bg-[#1044A3] text-white font-semibold text-xs sm:text-sm tracking-wide shadow-xs transition-colors flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[#185ADB] disabled:opacity-50"
+                className={`w-full py-3.5 px-6 rounded-full font-bold text-xs sm:text-sm tracking-wide shadow-md transition-all flex items-center justify-center gap-2 focus:outline-none disabled:opacity-50 ${
+                  paymentMethod === 'COD'
+                    ? 'bg-[#111114] hover:bg-[#27272A] text-white'
+                    : 'bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-[#7C3AED]/25'
+                }`}
               >
                 {isSubmitting ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>{t("Processing...", "প্রসেসিং হচ্ছে...")}</span>
+                    <span>{t("Preparing Direct Checkout...", "ডাইরেক্ট চেকআউট তৈরি হচ্ছে...")}</span>
                   </>
                 ) : (
                   <>
                     <span>
                       {paymentMethod === 'COD'
-                        ? t("Confirm Order via Cash on Delivery", "ক্যাশ অন ডেলিভারিতে কনফার্ম করুন")
-                        : t("Proceed to Paymently Checkout", "পেমেন্টলি চেকআউটে এগিয়ে যান")}
+                        ? t(`Confirm Order · ${formatBdtAmount(cartTotal)} (COD)`, `অর্ডার কনফার্ম করুন · ${formatBdtAmount(cartTotal)} (COD)`)
+                        : t(`Pay ${formatBdtAmount(cartTotal)} via ${selectedChannelMeta.label}`, `${selectedChannelMeta.labelBn} দিয়ে ${formatBdtAmount(cartTotal)} পে করুন`)}
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </>
@@ -928,35 +1127,28 @@ export default function CheckoutModal() {
         )}
 
         {/* ==================================================================== */}
-        {/* STEP 2: REDESIGNED PAYMENT HANDOFF SCREEN                           */}
+        {/* STEP 2: DIRECT PAYMENT SUMMARY & HANDOFF SCREEN                      */}
         {/* ==================================================================== */}
         {checkoutStep === 'handoff' && paymentSession && (
           <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
 
-            {/* 1. Concise Status Heading */}
-            <div className="text-center space-y-1">
-              <span className="text-[10px] font-mono font-bold tracking-widest text-slate-500 uppercase">
-                {t("SECURE GATEWAY HANDOFF", "নিরাপদ পেমেন্ট হ্যান্ডঅফ")}
-              </span>
-              <h3 className="text-xl sm:text-2xl font-bold text-slate-900">
-                {t("Complete Your Payment", "পেমেন্ট সম্পন্ন করুন")}
-              </h3>
-              <p className="text-xs text-slate-600 max-w-md mx-auto">
-                {t(
-                  "Your payment session is ready on Paymently. Open the payment page to pay, then return here to confirm your order.",
-                  "আপনার পেমেন্ট সেশন প্রস্তুত। পেমেন্ট পেইজে পেমেন্ট সম্পন্ন করে এখানে ফিরে আসুন।"
-                )}
-              </p>
-            </div>
-
-            {/* 2 & 3. Payable Total & Reference ID with Copy Button */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-left space-y-3">
+            {/* Hero Locked Amount + Selected Payment Method Card */}
+            <div className="p-5 rounded-2xl bg-gradient-to-br from-[#111114] via-[#1C1830] to-[#271C4B] text-white space-y-3.5 shadow-lg">
               <div className="flex items-center justify-between">
+                <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold text-white ${activeChannel.badgeBg}`}>
+                  {activeChannel.label} · {activeChannel.hint}
+                </span>
+                <span className="text-[10px] font-mono text-[#C4B5FD] uppercase tracking-wider">
+                  Paymently Verified
+                </span>
+              </div>
+
+              <div className="flex items-end justify-between gap-3">
                 <div>
-                  <span className="text-xs text-slate-500 font-medium block">
-                    {t("Exact Payable Total", "মোট প্রদেয়")}
+                  <span className="text-[11px] text-white/70 block">
+                    {t("Exact Amount to Pay", "সঠিক প্রদেয় পরিমাণ")}
                   </span>
-                  <span className="text-2xl font-bold text-slate-900">
+                  <span className="text-3xl font-extrabold tracking-tight tabular-nums text-white">
                     {displayTotal}
                   </span>
                 </div>
@@ -964,94 +1156,81 @@ export default function CheckoutModal() {
                   type="button"
                   onClick={handleCopyAmount}
                   aria-label={t("Copy exact payable amount", "টাকার পরিমাণ কপি করুন")}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 flex items-center gap-1.5 shadow-2xs transition-colors"
+                  className="px-3.5 py-2 rounded-full bg-white text-[#111114] hover:bg-[#F6F4FE] text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors shrink-0"
                 >
-                  {isCopiedAmount ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
-                  <span>{isCopiedAmount ? t("Copied!", "কপি হয়েছে!") : t("Copy ৳", "কপি ৳")}</span>
+                  {isCopiedAmount ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-[#7C3AED]" />}
+                  <span>{isCopiedAmount ? t("Copied!", "কপি হয়েছে!") : t("Copy Amount", "অ্যামাউন্ট কপি")}</span>
                 </button>
               </div>
 
-              <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-medium">
-                  {t("Reference ID", "রেফারেন্স আইডি")}:
-                </span>
+              <div className="pt-3 border-t border-white/10 flex items-center justify-between text-xs">
+                <span className="text-white/65">{t("Order Ref", "অর্ডার রেফারেন্স")}:</span>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono font-bold text-slate-900 text-xs">
+                  <span className="font-mono font-bold text-white text-xs">
                     {paymentSession.invoice_id || paymentSession.checkout_id}
                   </span>
                   <button
                     type="button"
                     onClick={handleCopyId}
                     aria-label={t("Copy reference ID", "রেফারেন্স আইডি কপি করুন")}
-                    className="p-1 rounded-md hover:bg-slate-200 text-slate-500 transition-colors"
-                    title={t("Copy ID", "আইডি কপি করুন")}
+                    className="p-1 rounded-md hover:bg-white/10 text-white/80 transition-colors"
                   >
-                    {isCopiedId ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    {isCopiedId ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                 </div>
               </div>
+            </div>
 
-              {/* Dynamic vs Fallback Link Disclosure */}
-              <div className="pt-2 border-t border-slate-200 text-[11px] leading-relaxed">
-                {paymentSession.is_fallback_link ? (
-                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2">
-                    <Info className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                    <span>
-                      {t(
-                        "Hosted Merchant Portal: You are checking out via the official AZRAQ portal. Please confirm the payable amount of ",
-                        "অফিসিয়াল মার্চেন্ট পোর্টাল: অনুগ্রহ করে পেমেন্ট পেইজে টাকার পরিমাণ "
-                      )}
-                      <strong>{displayTotal}</strong>
-                      {t(
-                        " on Paymently, then enter your TrxID below to confirm your order.",
-                        " দিন এবং পেমেন্ট শেষে নিচে TrxID জমা দিন।"
-                      )}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="p-2.5 rounded-lg bg-blue-50/60 border border-blue-100 text-slate-800 flex items-center gap-2">
-                    <Lock className="w-3.5 h-3.5 text-[#185ADB] flex-shrink-0" />
-                    <span>{t("Dynamic Session: Your order amount is pre-filled and locked on Paymently.", "ডাইনামিক সেশন: টাকার পরিমাণ পেমেন্টলিতে সরাসরি লক করা আছে।")}</span>
-                  </div>
-                )}
+            {/* Dynamic vs Merchant Portal Clarity Banner */}
+            {paymentSession.is_fallback_link ? (
+              <div className="p-3.5 rounded-2xl bg-[#F6F4FE] border border-[#E4DDFC] text-xs text-[#27272A] space-y-2">
+                <div className="flex items-start gap-2">
+                  <Info className="w-4 h-4 text-[#7C3AED] shrink-0 mt-0.5" />
+                  <p className="leading-relaxed">
+                    {t(
+                      `Quick 2-Step Pay: Copy ${displayTotal} above, open Paymently below to pay via ${activeChannel.label}, then paste your TrxID here to confirm.`,
+                      `দ্রুত ২ ধাপে পেমেন্ট: উপরে ${displayTotal} কপি করে নিচের বাটনে ক্লিক করে ${activeChannel.labelBn}-এ পে করুন, এরপর TrxID বসিয়ে কনফার্ম করুন।`
+                    )}
+                  </p>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
+                <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{t("Dynamic Session: Name & exact amount are pre-filled and locked on Paymently.", "ডাইনামিক সেশন: নাম ও টাকার পরিমাণ পেমেন্টলিতে সরাসরি লক করা আছে।")}</span>
+              </div>
+            )}
 
-            {/* 4. Primary Button to Open Gateway Safely */}
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={handleOpenPaymentPortal}
-                className="w-full py-3.5 px-6 rounded-xl bg-[#185ADB] hover:bg-[#1044A3] text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-[#185ADB]"
-              >
-                <span>{t("Open Paymently Checkout Page", "পেমেন্টলি পেমেন্ট পেইজ ওপেন করুন")}</span>
-                <ExternalLink className="w-4 h-4" />
-              </button>
-
-              {/* 5. Return Instructions */}
-              <p className="text-[11px] text-center text-slate-500">
+            {/* Primary Button to Open Paymently Safely */}
+            <button
+              type="button"
+              onClick={handleOpenPaymentPortal}
+              className="w-full py-3.5 px-6 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-[#7C3AED]/20 transition-colors"
+            >
+              <span>
                 {t(
-                  "After completing your payment in Paymently or your wallet app, return to this tab to confirm your order.",
-                  "পেমেন্টলি বা মোবাইল ওয়ালেটে পেমেন্ট শেষ করে এই ট্যাবে ফিরে এসে স্ট্যাটাস চেক করুন।"
+                  `Open Paymently to Pay ${displayTotal} (${activeChannel.label})`,
+                  `${activeChannel.labelBn}-এ ${displayTotal} পে করতে পেমেন্টলি খুলুন`
                 )}
-              </p>
-            </div>
+              </span>
+              <ExternalLink className="w-4 h-4" />
+            </button>
 
-            {/* 8. Pending Alert Banner if checked and still pending */}
+            {/* Pending Alert Banner if checked and still pending */}
             {pendingNotice && (
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2 animate-in fade-in">
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2 animate-in fade-in">
                 <Clock className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   <p className="font-bold">{t("Payment Not Yet Cleared", "পেমেন্ট এখনো ক্লিয়ার হয়নি")}</p>
                   <p className="text-[11px] leading-relaxed">{pendingNotice}</p>
                 </div>
               </div>
             )}
 
-            {/* Manual TrxID Entry Field */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-white text-left space-y-2">
-              <label htmlFor="manual-trx-input" className="block text-xs font-semibold text-slate-800">
-                {t("Paid via merchant link? Enter Transaction ID (TrxID):", "পেমেন্ট করেছেন? ট্রানজেকশন আইডি (TrxID) দিন:")}
+            {/* Transaction ID (TrxID) Confirmation Box */}
+            <div className="p-4 rounded-2xl border border-[#ECEAF3] bg-[#FAFAFC] text-left space-y-2">
+              <label htmlFor="manual-trx-input" className="block text-xs font-bold text-[#111114]">
+                {t("Completed payment? Enter Transaction ID (TrxID):", "পেমেন্ট সম্পন্ন হলে ট্রানজেকশন আইডি (TrxID) দিন:")}
               </label>
               <div className="flex gap-2">
                 <input
@@ -1059,33 +1238,27 @@ export default function CheckoutModal() {
                   type="text"
                   value={manualTrxId}
                   onChange={(e) => setManualTrxId(e.target.value.toUpperCase())}
-                  placeholder="e.g. 9KA02194 or TRX-8821"
-                  className="flex-1 px-3.5 py-2.5 rounded-lg border border-slate-200 text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#185ADB]"
+                  placeholder="e.g. BKA92X841 or TRX8821"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#E4E4EA] bg-white text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/25 focus:border-[#7C3AED]"
                 />
                 <button
                   type="button"
                   onClick={handleManualTrxSubmit}
                   disabled={isSubmitting || manualTrxId.trim().length < 4}
-                  className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-40 whitespace-nowrap shadow-xs transition-colors"
+                  className="px-4 py-2.5 rounded-xl bg-[#111114] hover:bg-[#27272A] text-white text-xs font-bold disabled:opacity-40 whitespace-nowrap transition-colors"
                 >
-                  {isSubmitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : t("Submit TrxID", "জমা দিন")}
+                  {isSubmitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" /> : t("Confirm Order", "কনফার্ম করুন")}
                 </button>
               </div>
-              <p className="text-[10px] text-slate-500">
-                {t(
-                  "Manual submissions are recorded as Pending Verification until cleared by our merchant desk.",
-                  "ম্যানুয়ালি সাবমিট করা TrxID ভেরিফিকেশনের জন্য অপেক্ষমান থাকবে।"
-                )}
-              </p>
             </div>
 
-            {/* 6. Distinct Check Payment Status Action */}
-            <div className="pt-1">
+            {/* Check Automatic Status Button (shown for dynamic sessions) */}
+            {!paymentSession.is_fallback_link && (
               <button
                 type="button"
                 onClick={handleCheckStatus}
                 disabled={isSubmitting}
-                className="w-full py-3 px-5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 font-semibold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                className="w-full py-3 px-5 rounded-full bg-[#F6F4FE] hover:bg-[#EAE5FC] border border-[#E4DDFC] text-[#111114] font-bold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSubmitting ? 'animate-spin' : ''}`} />
                 <span>
@@ -1094,34 +1267,34 @@ export default function CheckoutModal() {
                     : t("Check Payment Status", "পেমেন্ট স্ট্যাটাস চেক করুন")}
                 </span>
               </button>
-            </div>
+            )}
 
-            {/* 7. Change Payment Method / Cancel with Confirmation */}
+            {/* 1-Click Hassle-Free COD Option + Back/Cancel */}
             {!showCancelConfirm ? (
-              <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+              <div className="pt-2 border-t border-[#EFEFF5] flex flex-wrap items-center justify-between gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() => setShowCancelConfirm(true)}
-                  className="text-slate-500 hover:text-rose-600 font-medium transition-colors"
+                  className="text-[#71717A] hover:text-rose-600 font-semibold transition-colors"
                 >
-                  {t("Change Payment Method / Cancel", "পেমেন্ট মাধ্যম পরিবর্তন বা বাতিল করুন")}
+                  {t("← Edit Details / Cancel", "← তথ্য পরিবর্তন / বাতিল")}
                 </button>
                 <button
                   type="button"
                   onClick={handleDirectCod}
                   disabled={isSubmitting}
-                  className="text-emerald-700 font-semibold hover:underline flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold flex items-center gap-1.5 transition-colors"
                 >
                   <Banknote className="w-3.5 h-3.5" />
-                  <span>{t("Switch to COD", "ক্যাশ অন ডেলিভারিতে নিন")}</span>
+                  <span>{t("Switch to Cash on Delivery", "ক্যাশ অন ডেলিভারিতে নিন")}</span>
                 </button>
               </div>
             ) : (
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-left space-y-2.5">
-                <p className="font-semibold text-slate-900">
+              <div className="p-4 rounded-2xl bg-[#FAFAFC] border border-[#ECEAF3] text-xs text-left space-y-2.5">
+                <p className="font-bold text-[#111114]">
                   {t(
-                    "Cancel this payment session? Your items will remain safely in your cart.",
-                    "পেমেন্ট সেশনটি বাতিল করতে চান? আপনার কার্টের পণ্যগুলো সংরক্ষিত থাকবে।"
+                    "Return to checkout form? Your cart items remain safely saved.",
+                    "চেকআউট ফর্মে ফিরে যেতে চান? আপনার কার্টের পণ্যগুলো সংরক্ষিত থাকবে।"
                   )}
                 </p>
                 <div className="flex gap-2">
@@ -1129,21 +1302,20 @@ export default function CheckoutModal() {
                     type="button"
                     onClick={handleConfirmCancel}
                     disabled={isSubmitting}
-                    className="px-3.5 py-2 rounded-lg bg-rose-600 text-white font-semibold text-xs hover:bg-rose-700 transition-colors"
+                    className="px-4 py-2 rounded-full bg-rose-600 text-white font-bold text-xs hover:bg-rose-700 transition-colors"
                   >
-                    {t("Yes, Cancel Session", "হ্যাঁ, বাতিল করুন")}
+                    {t("Yes, Go Back", "হ্যাঁ, ফিরে যান")}
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowCancelConfirm(false)}
-                    className="px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-800 font-semibold text-xs hover:bg-slate-50"
+                    className="px-4 py-2 rounded-full bg-white border border-[#E4E4EA] text-[#111114] font-bold text-xs hover:bg-[#F6F4FE]"
                   >
-                    {t("Keep Session", "সেশনে থাকুন")}
+                    {t("Stay Here", "এখানেই থাকুন")}
                   </button>
                 </div>
               </div>
             )}
-
           </div>
         )}
 
@@ -1152,31 +1324,31 @@ export default function CheckoutModal() {
         {/* ==================================================================== */}
         {checkoutStep === 'verifying' && (
           <div className="p-8 sm:p-10 text-center space-y-4 my-auto">
-            <div className="flex justify-center mb-1">
-              <img src="/branding/azraq-icon.png" alt="AZRAQ Shop" className="w-12 h-12 object-contain animate-pulse" />
+            <div className="flex justify-center">
+              <AzraqBrandSymbol size="lg" className="animate-pulse" />
             </div>
-            <RefreshCw className="w-8 h-8 text-[#185ADB] animate-spin mx-auto" />
-            <h3 className="text-lg font-bold text-slate-900">
-              {t("Verifying Payment with Gateway...", "পেমেন্ট গেটওয়েতে ভেরিফাই করা হচ্ছে...")}
+            <RefreshCw className="w-7 h-7 text-[#7C3AED] animate-spin mx-auto" />
+            <h3 className="text-lg font-extrabold text-[#111114]">
+              {t("Verifying Payment with Paymently...", "পেমেন্টলিতে ভেরিফাই করা হচ্ছে...")}
             </h3>
-            <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
+            <p className="text-xs text-[#52525B] max-w-sm mx-auto leading-relaxed">
               {t(
-                "Communicating directly with Paymently to authorize and confirm your transaction. Please do not close this window.",
-                "পেমেন্টলির সাথে সরাসরি যোগাযোগ করে সত্যতা যাচাই করা হচ্ছে। অনুগ্রহ করে অপেক্ষা করুন।"
+                "Confirming your transaction directly with Paymently. Please wait a moment.",
+                "পেমেন্টলির সাথে সরাসরি যোগাযোগ করে আপনার পেমেন্ট নিশ্চিত করা হচ্ছে। অনুগ্রহ করে অপেক্ষা করুন।"
               )}
             </p>
           </div>
         )}
 
         {/* ==================================================================== */}
-        {/* STEP 4: VERIFIED PAID SUCCESS VIEW (ONLY ON GENUINE PAID STATUS)     */}
+        {/* STEP 4: VERIFIED PAID SUCCESS VIEW                                   */}
         {/* ==================================================================== */}
         {checkoutStep === 'paid_success' && confirmedOrder && (
           <div className="p-6 sm:p-8 text-center space-y-4 overflow-y-auto flex-1">
-            <div className="flex justify-center mb-1">
-              <img src="/branding/azraq-logo.png" alt="AZRAQ Shop" className="h-8 w-auto object-contain select-none" />
+            <div className="flex justify-center">
+              <AzraqLogo size="sm" />
             </div>
-            <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto shadow-2xs">
+            <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-7 h-7" />
             </div>
 
@@ -1184,55 +1356,53 @@ export default function CheckoutModal() {
               <span className="px-3 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase tracking-wide">
                 {t("PAID & VERIFIED", "পেমেন্ট সফল ও ভেরিফাইড")}
               </span>
-              <h3 className="text-xl sm:text-2xl font-bold text-slate-900">
+              <h3 className="text-xl sm:text-2xl font-extrabold text-[#111114]">
                 {t("Payment Successful!", "পেমেন্ট সফল হয়েছে!")}
               </h3>
-              <p className="text-xs text-slate-600 max-w-md mx-auto">
+              <p className="text-xs text-[#52525B] max-w-md mx-auto">
                 {t(
                   "Your payment has been verified directly with Paymently. We are now preparing your order.",
-                  "আপনার পেমেন্ট সফলভাবে ভেরিফাই হয়েছে। আপনার অর্ডার প্রস্তুত করা হচ্ছে।"
+                  "আপনার পেমেন্ট সফলভাবে ভেরিফাই হয়েছে। আমরা আপনার অর্ডার প্রস্তুত করছি।"
                 )}
               </p>
             </div>
 
-            {/* Receipt Summary Card */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-left text-xs space-y-2 max-w-md mx-auto">
+            <div className="p-4 rounded-2xl bg-[#F6F4FE] border border-[#E7E2FA] text-left text-xs space-y-2 max-w-md mx-auto">
               <div className="flex justify-between">
-                <span className="text-slate-500">{t("Order Tracking ID", "অর্ডার ট্র্যাকিং আইডি")}:</span>
-                <span className="font-mono font-bold text-slate-900">{confirmedOrder.id}</span>
+                <span className="text-[#52525B]">{t("Order ID", "অর্ডার আইডি")}:</span>
+                <span className="font-mono font-bold text-[#111114]">{confirmedOrder.id}</span>
               </div>
-              {confirmedOrder.gateway_transaction_id && (
+              {confirmedTrxId && (
                 <div className="flex justify-between">
-                  <span className="text-slate-500">{t("Provider TrxID", "প্রোভাইডার TrxID")}:</span>
-                  <span className="font-mono font-bold text-slate-900">{confirmedOrder.gateway_transaction_id}</span>
+                  <span className="text-[#52525B]">{t("Transaction ID", "ট্রানজেকশন আইডি")}:</span>
+                  <span className="font-mono font-bold text-[#111114]">{confirmedTrxId}</span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-slate-500">{t("Total Paid", "পরিশোধিত টাকা")}:</span>
-                <span className="font-bold text-slate-900">{formatBdtAmount(confirmedOrder.total)}</span>
+                <span className="text-[#52525B]">{t("Total Paid", "পরিশোধিত টাকা")}:</span>
+                <span className="font-extrabold text-[#7C3AED] tabular-nums">{formatBdtAmount(confirmedTotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">{t("Delivery To", "প্রাপক")}:</span>
-                <span className="text-slate-900 font-medium truncate max-w-[200px]">
+                <span className="text-[#52525B]">{t("Delivery To", "প্রাপক")}:</span>
+                <span className="text-[#111114] font-semibold truncate max-w-[200px]">
                   {confirmedOrder.customer_name} ({confirmedOrder.customer_phone})
                 </span>
               </div>
             </div>
 
-            {/* Actions */}
             <div className="flex flex-col sm:flex-row gap-2.5 justify-center max-w-md mx-auto pt-2">
               <button
                 onClick={() => {
                   handleClose();
                   setIsTrackingOpen(true);
                 }}
-                className="flex-1 py-3 px-5 rounded-xl bg-[#185ADB] hover:bg-[#1044A3] text-white text-xs font-semibold transition-colors shadow-xs"
+                className="flex-1 py-3 px-5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold transition-colors"
               >
                 {t("Track My Order", "অর্ডার ট্র্যাক করুন")}
               </button>
               <button
                 onClick={handleClose}
-                className="flex-1 py-3 px-5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+                className="flex-1 py-3 px-5 rounded-full bg-[#F6F4FE] hover:bg-[#EAE5FC] text-[#111114] text-xs font-bold transition-colors"
               >
                 {t("Continue Shopping", "আরও কেনাকাটা করুন")}
               </button>
@@ -1241,76 +1411,85 @@ export default function CheckoutModal() {
         )}
 
         {/* ==================================================================== */}
-        {/* STEP 5: PENDING VERIFICATION VIEW (FOR MANUAL TRXID & COD)           */}
+        {/* STEP 5: PENDING VERIFICATION VIEW (COD & MANUAL TRXID)               */}
         {/* ==================================================================== */}
         {checkoutStep === 'pending_verification' && confirmedOrder && (
           <div className="p-6 sm:p-8 text-center space-y-4 overflow-y-auto flex-1">
-            <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center mx-auto shadow-2xs">
-              <Clock className="w-7 h-7" />
+            <div className="flex justify-center">
+              <AzraqLogo size="sm" />
+            </div>
+            <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mx-auto border ${
+              confirmedOrder.payment_method === 'COD'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                : 'bg-amber-50 border-amber-200 text-amber-700'
+            }`}>
+              {confirmedOrder.payment_method === 'COD'
+                ? <CheckCircle2 className="w-7 h-7" />
+                : <Clock className="w-7 h-7" />}
             </div>
 
             <div className="space-y-1">
-              <span className="px-3 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 uppercase tracking-wide">
+              <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                confirmedOrder.payment_method === 'COD'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-amber-100 text-amber-800'
+              }`}>
                 {confirmedOrder.payment_method === 'COD'
-                  ? t("CASH ON DELIVERY", "ক্যাশ অন ডেলিভারি")
-                  : t("PAYMENT SUBMITTED — AWAITING VERIFICATION", "পেমেন্ট জমা — ভেরিফিকেশন অপেক্ষমান")}
+                  ? t("CASH ON DELIVERY CONFIRMED", "ক্যাশ অন ডেলিভারি কনফার্ম")
+                  : t("PAYMENT SUBMITTED — VERIFYING", "পেমেন্ট জমা — ভেরিফিকেশন অপেক্ষমান")}
               </span>
-              <h3 className="text-xl sm:text-2xl font-bold text-slate-900">
+              <h3 className="text-xl sm:text-2xl font-extrabold text-[#111114]">
                 {confirmedOrder.payment_method === 'COD'
-                  ? t("Order Confirmed!", "অর্ডার গ্রহণ করা হয়েছে!")
+                  ? t("Order Confirmed!", "অর্ডার কনফার্ম হয়েছে!")
                   : t("Order Placed — Verifying Payment", "অর্ডার গৃহীত — পেমেন্ট ভেরিফাই হচ্ছে")}
               </h3>
-              <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+              <p className="text-xs text-[#52525B] max-w-md mx-auto leading-relaxed">
                 {confirmedOrder.payment_method === 'COD'
                   ? t(
-                    "Your Cash on Delivery order is confirmed and will be dispatched. Please have the cash ready at delivery.",
+                    "Your Cash on Delivery order is confirmed and will be dispatched shortly. Please keep cash ready at delivery.",
                     "আপনার ক্যাশ অন ডেলিভারি অর্ডার কনফার্ম হয়েছে। ডেলিভারির সময় নগদ টাকা প্রদান করুন।"
                   )
                   : t(
-                    "We have received your order and payment reference. Our merchant desk is reconciling the transaction with Paymently. You will receive an SMS confirmation once cleared.",
-                    "আপনার অর্ডার ও পেমেন্ট রেফারেন্স গ্রহণ করা হয়েছে। মার্চেন্ট ডেস্কে ভেরিফিকেশন সম্পন্ন হলে SMS এর মাধ্যমে কনফার্মেশন পাঠানো হবে।"
+                    "We received your order and TrxID. Our desk will verify it against Paymently and send SMS confirmation shortly.",
+                    "আপনার অর্ডার ও TrxID গ্রহণ করা হয়েছে। ভেরিফিকেশন সম্পন্ন হলে SMS-এ কনফার্মেশন পাঠানো হবে।"
                   )}
               </p>
             </div>
 
-            {/* Receipt Summary Card */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-left text-xs space-y-2 max-w-md mx-auto">
+            <div className="p-4 rounded-2xl bg-[#F6F4FE] border border-[#E7E2FA] text-left text-xs space-y-2 max-w-md mx-auto">
               <div className="flex justify-between">
-                <span className="text-slate-500">{t("Order Tracking ID", "অর্ডার ট্র্যাকিং আইডি")}:</span>
-                <span className="font-mono font-bold text-slate-900">{confirmedOrder.id}</span>
+                <span className="text-[#52525B]">{t("Order ID", "অর্ডার আইডি")}:</span>
+                <span className="font-mono font-bold text-[#111114]">{confirmedOrder.id}</span>
               </div>
-              {confirmedOrder.gateway_transaction_id && (
+              {confirmedTrxId && (
                 <div className="flex justify-between">
-                  <span className="text-slate-500">{t("Submitted TrxID", "প্রদত্ত TrxID")}:</span>
-                  <span className="font-mono font-bold text-slate-900">{confirmedOrder.gateway_transaction_id}</span>
+                  <span className="text-[#52525B]">{t("Submitted TrxID", "প্রদত্ত TrxID")}:</span>
+                  <span className="font-mono font-bold text-[#111114]">{confirmedTrxId}</span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-slate-500">{t("Payable Amount", "প্রদেয় পরিমাণ")}:</span>
-                <span className="font-bold text-slate-900">{formatBdtAmount(confirmedOrder.total)}</span>
+                <span className="text-[#52525B]">{t("Payable Amount", "প্রদেয় পরিমাণ")}:</span>
+                <span className="font-extrabold text-[#7C3AED] tabular-nums">{formatBdtAmount(confirmedTotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">{t("Payment Status", "পেমেন্ট স্ট্যাটাস")}:</span>
-                <span className="font-bold text-amber-700">
-                  {confirmedOrder.payment_status}
-                </span>
+                <span className="text-[#52525B]">{t("Payment Status", "পেমেন্ট স্ট্যাটাস")}:</span>
+                <span className="font-bold text-amber-700">{confirmedOrder.payment_status}</span>
               </div>
             </div>
 
-            {/* Actions */}
             <div className="flex flex-col sm:flex-row gap-2.5 justify-center max-w-md mx-auto pt-2">
               <button
                 onClick={() => {
                   handleClose();
                   setIsTrackingOpen(true);
                 }}
-                className="flex-1 py-3 px-5 rounded-xl bg-[#185ADB] hover:bg-[#1044A3] text-white text-xs font-semibold transition-colors shadow-xs"
+                className="flex-1 py-3 px-5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold transition-colors"
               >
                 {t("Track My Order", "অর্ডার ট্র্যাক করুন")}
               </button>
               <button
                 onClick={handleClose}
-                className="flex-1 py-3 px-5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+                className="flex-1 py-3 px-5 rounded-full bg-[#F6F4FE] hover:bg-[#EAE5FC] text-[#111114] text-xs font-bold transition-colors"
               >
                 {t("Continue Shopping", "আরও কেনাকাটা করুন")}
               </button>
@@ -1330,90 +1509,55 @@ export default function CheckoutModal() {
               aria-describedby="checkout-dialog-desc"
               className="p-6 sm:p-8 text-center space-y-4 overflow-y-auto flex-1 my-auto"
             >
-              <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto shadow-2xs">
+              <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
                 <AlertCircle className="w-7 h-7" aria-hidden="true" />
               </div>
 
               <div className="space-y-1.5">
-                <h3 id="checkout-dialog-title" className="text-xl sm:text-2xl font-bold text-slate-900">
+                <h3 id="checkout-dialog-title" className="text-xl sm:text-2xl font-extrabold text-[#111114]">
                   {isMaintenance
                     ? t("Checkout Temporarily Unavailable", "চেকআউট সাময়িকভাবে বন্ধ আছে")
                     : t("Payment Was Not Completed", "পেমেন্ট সম্পন্ন হয়নি")}
                 </h3>
                 <p id="checkout-dialog-desc" className="text-xs sm:text-sm text-rose-600 max-w-md mx-auto font-medium leading-relaxed">
                   {errorMessage || (isMaintenance
-                    ? t("Our checkout system is temporarily unavailable due to scheduled database maintenance. Your cart items are safe.", "সিস্টেম রক্ষণাবেক্ষণের কারণে চেকআউট সাময়িকভাবে বন্ধ আছে। পণ্যগুলো কার্টে সংরক্ষিত আছে।")
-                    : t("The payment was cancelled or timed out. Your items are safe in your shopping bag.", "পেমেন্ট সম্পন্ন করা যায়নি। পণ্যগুলো কার্টে সংরক্ষিত আছে।"))}
-                </p>
-                <p className="text-[11px] text-slate-500 font-normal">
-                  {t("All items in your bag and entered delivery details have been preserved.", "আপনার ব্যাগের পণ্যসমূহ এবং প্রদত্ত তথ্য সম্পূর্ণ সুরক্ষিত আছে।")}
+                    ? t("Our checkout system is temporarily unavailable due to maintenance. Your cart items are safe.", "রক্ষণাবেক্ষণের কারণে চেকআউট সাময়িকভাবে বন্ধ আছে। পণ্যগুলো কার্টে সংরক্ষিত আছে।")
+                    : t("The payment was cancelled or timed out. Your items are safe in your bag.", "পেমেন্ট সম্পন্ন করা যায়নি। পণ্যগুলো কার্টে সংরক্ষিত আছে।"))}
                 </p>
               </div>
 
               <div className="flex flex-col gap-2.5 max-w-md mx-auto pt-2">
-                {/* 1-Click Direct Online Payment via Paymently Portal */}
+                {/* Retry / Direct Handoff Screen (never blind blank redirect) */}
                 <button
                   type="button"
-                  onClick={() => {
-                    const fallbackId = `AZQ-CHK-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
-                    setPaymentSession({
-                      checkout_id: fallbackId,
-                      invoice_id: fallbackId,
-                      amount: cartTotal,
-                      payment_url: 'https://azraq.paymently.io/paymentlink/default/BDT'
-                    });
-                    try {
-                      sessionStorage.setItem('azraq_active_checkout_id', fallbackId);
-                    } catch (e) { }
-                    window.location.href = 'https://azraq.paymently.io/paymentlink/default/BDT';
-                  }}
-                  className="w-full min-h-[44px] py-3 px-5 rounded-xl bg-[#185ADB] hover:bg-[#1044A3] text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-[#185ADB]"
+                  onClick={() => setCheckoutStep('form')}
+                  className="w-full min-h-[44px] py-3 px-5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
                 >
-                  <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{t("Pay Online via Paymently Portal (bKash/Nagad/Card)", "পেমেন্টলি পোর্টালে সরাসরি পে করুন")}</span>
+                  <CreditCard className="w-4 h-4 shrink-0" />
+                  <span>{t(`Retry Payment (${formatBdtAmount(cartTotal)})`, `পুনরায় পেমেন্ট করুন (${formatBdtAmount(cartTotal)})`)}</span>
                 </button>
 
-                {/* Only offer COD switch if system is NOT undergoing storewide maintenance */}
                 {!isMaintenance && (
                   <button
                     onClick={handleDirectCod}
                     disabled={isSubmitting}
-                    className="w-full min-h-[44px] py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-2xs transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full min-h-[44px] py-3 px-5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
                   >
                     <Banknote className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{t("Switch to Cash on Delivery (Pay on Delivery)", "ক্যাশ অন ডেলিভারি (পণ্য হাতে পেয়ে মূল্য পরিশোধ)")}</span>
+                    <span>{t("Confirm with Cash on Delivery (Zero Advance)", "ক্যাশ অন ডেলিভারিতে অর্ডার কনফার্ম করুন")}</span>
                   </button>
                 )}
 
-                <div className="flex gap-2.5">
-                  <button
-                    onClick={() => setCheckoutStep('form')}
-                    className="flex-1 min-h-[44px] py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900"
-                  >
-                    {t("Retry Checkout", "পুনরায় চেষ্টা করুন")}
-                  </button>
-                  {isMaintenance ? (
-                    <a
-                      href="https://wa.me/8801700000000?text=Hello%20AZRAQ%2C%20I%20need%20help%20placing%20my%20order"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 min-h-[44px] py-3 px-3 rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    >
-                      <span>{t("WhatsApp Concierge", "হোয়াটসঅ্যাপে সহায়তা")}</span>
-                    </a>
-                  ) : null}
-                  <button
-                    onClick={handleClose}
-                    className="px-5 min-h-[44px] py-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition-colors focus:outline-none"
-                  >
-                    {t("Close", "বন্ধ")}
-                  </button>
-                </div>
+                <button
+                  onClick={handleClose}
+                  className="w-full min-h-[42px] py-2.5 rounded-full bg-[#F6F4FE] hover:bg-[#EAE5FC] text-[#111114] text-xs font-bold transition-colors"
+                >
+                  {t("Close", "বন্ধ করুন")}
+                </button>
               </div>
             </div>
           );
         })()}
-
       </div>
     </div>
   );

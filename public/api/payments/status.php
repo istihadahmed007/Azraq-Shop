@@ -1,18 +1,26 @@
 <?php
 // AZRAQ Shop — Hostinger Native API Handler for /api/payments/status
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
+require_once __DIR__ . '/_paymently_common.php';
+azraq_send_payment_cors_headers('GET, OPTIONS');
+
+$config = azraq_load_paymently_config();
+$txns = azraq_read_json_store('transactions.json');
+$orders = azraq_read_json_store('orders.json');
 
 echo json_encode([
     'success' => true,
     'gateway' => [
         'gateway_name' => 'Paymently',
-        'merchant_name' => 'AZRAQ',
-        'domain' => 'azraq.paymently.io',
-        'base_url' => 'https://azraq.paymently.io',
-        'currency' => 'BDT',
-        'has_api_key' => true,
+        'merchant_name' => $config['merchant_name'],
+        'domain' => parse_url($config['base_url'], PHP_URL_HOST) ?: 'azraq.paymently.io',
+        'base_url' => $config['base_url'],
+        'currency' => $config['currency'],
+        'has_api_key' => $config['has_api_key'],
+        'dynamic_checkout_ready' => $config['has_api_key'],
         'has_database' => false,
-        'default_payment_url' => 'https://azraq.paymently.io/paymentlink/default/BDT'
-    ]
+        'total_real_transactions' => count($txns),
+        'total_real_orders' => count($orders),
+        'supported_methods' => ['bKash', 'Nagad', 'Rocket', 'Upay', 'Visa', 'Mastercard', 'Cash on Delivery'],
+        'default_payment_url' => $config['default_payment_url'],
+    ],
 ]);
