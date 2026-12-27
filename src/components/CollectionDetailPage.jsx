@@ -156,15 +156,15 @@ export default function CollectionDetailPage() {
   if (!activeCollection) {
     return (
       <div className="w-full py-16 text-center select-none">
-        <h2 className="text-2xl font-bold text-slate-900 mb-3">
+        <h2 className="text-2xl font-bold text-[#111114] mb-3">
           {t("Collection Not Found", "কালেকশনটি পাওয়া যায়নি")}
         </h2>
-        <p className="text-xs text-slate-600 mb-6">
+        <p className="text-xs text-zinc-500 mb-6">
           {t("The category you requested does not exist or has been relocated.", "আপনার অনুরোধকৃত কালেকশনটি পাওয়া যায়নি।")}
         </p>
         <button
           onClick={() => navigate('/collections')}
-          className="px-5 py-2.5 rounded-lg bg-[#185ADB] hover:bg-[#1044A3] text-white text-xs font-semibold transition-colors shadow-xs"
+          className="px-6 py-2.5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold transition-colors shadow-xs cursor-pointer"
         >
           {t("Browse All Collections", "সকল কালেকশন দেখুন")}
         </button>
@@ -173,66 +173,68 @@ export default function CollectionDetailPage() {
   }
 
   return (
-    <div className="w-full py-4 min-h-screen select-none space-y-6">
+    <div className="w-full py-4 min-h-screen select-none space-y-7">
 
       {/* Breadcrumb Navigation */}
-      <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-        <Link to="/" className="hover:text-[#185ADB] transition-colors">
+      <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
+        <Link to="/" className="hover:text-[#7C3AED] transition-colors">
           {t("Home", "হোম")}
         </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-        <Link to="/collections" className="hover:text-[#185ADB] transition-colors">
+        <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
+        <Link to="/collections" className="hover:text-[#7C3AED] transition-colors">
           {t("Collections", "কালেকশনসমূহ")}
         </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-        <span className="text-slate-900 font-semibold">{activeCollection.name}</span>
+        <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
+        <span className="text-[#111114] font-semibold">{activeCollection.name}</span>
       </div>
 
-      {/* Collection Hero Banner with Clean Surface */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 p-6 sm:p-8 shadow-xs">
+      {/* Collection Hero Banner */}
+      <div className="rounded-[28px] bg-[#F6F4FE] border border-[#ECE9F6] p-6 sm:p-8">
         <div className="flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-3 text-center md:text-left max-w-xl">
-            <span className="text-xs font-semibold text-[#185ADB] uppercase tracking-wide block">
+            <span className="text-[11px] font-bold text-[#7C3AED] uppercase tracking-[0.18em] block">
               {t("Department Archive", "বিভাগীয় ক্যাটালগ")}
             </span>
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-2xl sm:text-4xl font-bold text-[#111114] tracking-[-0.03em]">
               {activeCollection.name}
             </h1>
-            <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
+            <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed">
               {t(activeCollection.description_en, activeCollection.description_bn)}
             </p>
             <div className="pt-1 flex flex-wrap items-center justify-center md:justify-start gap-2">
-              <span className="px-2.5 py-1 rounded-md bg-slate-100 text-xs font-mono font-medium text-slate-800 border border-slate-200">
-                {collectionProducts?.length || 0} {t("Products Available", "পণ্য অন্তর্ভুক্ত")}
+              <span className="px-3 py-1 rounded-full bg-white text-xs font-semibold text-[#7C3AED] border border-[#ECE9F6] tabular-nums">
+                {collectionProducts?.length || 0} {t("Products Available", "টি পণ্য রয়েছে")}
               </span>
-              <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-xs font-medium text-emerald-800 border border-emerald-200">
+              <span className="px-3 py-1 rounded-full bg-emerald-50 text-xs font-semibold text-emerald-700 border border-emerald-200">
                 {t("100% Authentic Quality", "১০০% আসল পণ্য")}
               </span>
             </div>
           </div>
 
-          <div className="card-image-wrapper w-32 h-32 sm:w-44 sm:h-44 rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+          <div className="relative w-32 h-32 sm:w-44 sm:h-44 rounded-[22px] bg-white border border-[#ECE9F6] shrink-0 overflow-hidden shadow-xs">
             <ProductImage
               src={activeCollection.cover_image || activeCollection.image_url || activeCollection.fallback_image}
               alt={activeCollection.name}
-              fit="contain"
-              aspectRatio="square"
+              fit="cover"
+              aspectRatio="auto"
+              containerClassName="!absolute !inset-0 !w-full !h-full !rounded-none !border-0 !bg-transparent"
+              className="w-full h-full object-cover object-center"
             />
           </div>
         </div>
 
-        {/* Filter and Search Bar inside the header container */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 mt-6 pt-5 border-t border-slate-200">
+        {/* Filter and Search Bar */}
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 mt-6 pt-5 border-t border-[#E6E0FA]">
 
           {/* Search within collection */}
           <div className="relative flex-1 md:max-w-xs">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               placeholder={t("Filter within department...", "কালেকশনে খুঁজুন...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#185ADB] focus:bg-white transition-colors"
+              className="w-full pl-9 pr-4 py-2 rounded-full bg-white border border-[#ECE9F6] text-xs text-[#111114] placeholder-zinc-400 focus:outline-none focus:border-[#7C3AED] transition-colors"
             />
           </div>
 
@@ -240,14 +242,14 @@ export default function CollectionDetailPage() {
           <div className="flex flex-wrap items-center gap-1.5">
 
             {/* Price Quick Filter */}
-            <div className="flex items-center gap-1 text-xs">
+            <div className="flex items-center gap-1.5 text-xs flex-wrap">
               {['all', 'under-1500', '1500-3000', 'above-3000'].map((p) => (
                 <button
                   key={p}
                   onClick={() => setPriceFilter(p)}
-                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors text-xs border ${priceFilter === p
-                    ? 'bg-[#185ADB] text-white border-[#185ADB] shadow-xs'
-                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-200'
+                  className={`px-3 py-1.5 rounded-full font-semibold transition-colors text-xs cursor-pointer ${priceFilter === p
+                    ? 'bg-[#7C3AED] text-white'
+                    : 'bg-white text-zinc-700 hover:bg-[#EDE9FE] border border-[#ECE9F6]'
                     }`}
                 >
                   {p === 'all' && t('All Prices', 'সব দাম')}
@@ -263,14 +265,14 @@ export default function CollectionDetailPage() {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="appearance-none pl-3.5 pr-8 py-1.5 rounded-lg bg-slate-50 text-xs font-semibold text-slate-900 cursor-pointer border border-slate-200 focus:border-[#185ADB] focus:outline-none transition-colors shadow-2xs"
+                className="appearance-none pl-3.5 pr-8 py-1.5 rounded-full bg-white text-xs font-semibold text-[#111114] cursor-pointer border border-[#ECE9F6] focus:border-[#7C3AED] focus:outline-none transition-colors"
               >
                 <option value="featured">{t("Featured", "সেরা")}</option>
                 <option value="price-low">{t("Price: Low to High", "দাম: কম")}</option>
                 <option value="price-high">{t("Price: High to Low", "দাম: বেশি")}</option>
                 <option value="rating">{t("Top Rated", "রেটিং")}</option>
               </select>
-              <ArrowUpDown className="w-3 h-3 text-slate-400 absolute right-2.5 pointer-events-none" />
+              <ArrowUpDown className="w-3 h-3 text-zinc-400 absolute right-3 pointer-events-none" />
             </div>
 
           </div>
@@ -278,10 +280,10 @@ export default function CollectionDetailPage() {
         </div>
       </div>
 
-      {/* Products Grid — Exactly 5 Product Cards Per Row on Desktop */}
+      {/* Full-Bleed 4-Column Product Grid */}
       {displayedProducts.length === 0 ? (
-        <div className="py-16 text-center rounded-xl bg-slate-50 border border-slate-200 p-8 space-y-4 max-w-xl mx-auto shadow-2xs">
-          <p className="text-base font-semibold text-slate-900">
+        <div className="py-16 text-center rounded-[24px] bg-[#F6F4FE] border border-[#ECE9F6] p-8 space-y-4 max-w-xl mx-auto">
+          <p className="text-base font-semibold text-[#111114]">
             {t("No products found matching your filters", "কোনো পণ্য খুঁজে পাওয়া যায়নি")}
           </p>
           <button
@@ -290,14 +292,14 @@ export default function CollectionDetailPage() {
               setPriceFilter('all');
               setInStockOnly(false);
             }}
-            className="px-5 py-2 rounded-lg bg-[#185ADB] hover:bg-[#1044A3] text-white text-xs font-semibold transition-colors shadow-xs"
+            className="px-6 py-2.5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             {t("Reset Filters", "ফিল্টার রিসেট করুন")}
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4">
-          {displayedProducts.map(product => (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 items-stretch">
+          {displayedProducts.map((product, idx) => (
             <ProductCard
               key={product.id}
               product={product}
@@ -306,6 +308,7 @@ export default function CollectionDetailPage() {
               onSelectProduct={setSelectedProduct}
               onAddToCart={(p, v, q) => addToCart(p, v, q)}
               showCategory={false}
+              priority={idx < 4}
             />
           ))}
         </div>
@@ -313,12 +316,15 @@ export default function CollectionDetailPage() {
 
       {/* Load More Button */}
       {visibleCount < filteredProducts.length && (
-        <div className="text-center pt-8">
+        <div className="text-center pt-6">
           <button
-            onClick={() => setVisibleCount(prev => prev + 25)}
-            className="px-6 py-2.5 rounded-lg bg-[#185ADB] hover:bg-[#1044A3] text-white font-semibold text-xs transition-colors shadow-xs"
+            onClick={() => setVisibleCount(prev => prev + 28)}
+            className="px-7 py-3 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-semibold text-xs sm:text-sm transition-colors shadow-sm cursor-pointer inline-flex items-center gap-2"
           >
-            {t(`Load More (${filteredProducts.length - visibleCount} remaining)`, `আরও দেখুন (${filteredProducts.length - visibleCount}টি বাকি)`)}
+            <span className="w-1.5 h-1.5 rounded-full bg-white" />
+            <span>
+              {t(`Load More (${filteredProducts.length - visibleCount} remaining)`, `আরও দেখুন (${filteredProducts.length - visibleCount}টি বাকি)`)}
+            </span>
           </button>
         </div>
       )}

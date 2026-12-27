@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, ArrowUpDown, RefreshCw, X, Star } from 'lucide-react';
+import { Search, ArrowUpDown, RefreshCw, X, Star, ArrowRight } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import ProductCard from './common/ProductCard';
 import { useNavigate } from 'react-router-dom';
@@ -25,6 +25,15 @@ const HOT_PICK_TABS = [
     ctaTitleBn: '২৮০+ গ্যাজেট ও টেক পণ্য দেখুন'
   },
   {
+    key: 'beauty',
+    labelEn: 'Health & Beauty',
+    labelBn: 'হেলথ ও বিউটি',
+    categories: ['Health & Beauty', 'Personal Wellness', 'Soap & Fragrance'],
+    slug: 'health-beauty',
+    ctaTitleEn: 'Explore 330+ beauty picks',
+    ctaTitleBn: '৩৩০+ হেলথ ও বিউটি পণ্য দেখুন'
+  },
+  {
     key: 'clothing',
     labelEn: 'Clothing',
     labelBn: 'পোশাক ও ফ্যাশন',
@@ -36,20 +45,17 @@ const HOT_PICK_TABS = [
 ];
 
 /**
- * AZRAQ Store — "Hot picks for you" + Full 1,206-Product Catalog Engine
+ * AZRAQ Store — "Hot picks for you" + Always-Ready Full Catalog Directory
  *
- * 1. Editorial "Hot picks for you" Row (Exact Fabrid Reference Composition):
- *    - Header with underline tabs ("Home & Lifestyle", "Gadgets & Tech", "Clothing").
- *    - 4-column grid: 3 real AZRAQ products + 4th full-bleed dark editorial collection card.
- *
- * 2. Complete Authentic Catalog Directory:
- *    - Displays all 1,206 products with category filtering, search, sorting,
- *      in-stock filter, EasyDrop sync, and pagination — styled in matching Fabrid 4-col grid.
+ * Supports optional `section` prop ('hot-picks' | 'catalog' | 'both') so App.jsx can
+ * position the Split Promo Banner & Category Showcases cleanly between Hot Picks and
+ * the Complete 1,206-Product Filterable Explorer without breaking any state persistence.
  */
-export default function ProductGrid() {
+export default function ProductGrid({ section = 'both' }) {
   const navigate = useNavigate();
   const {
     products = [],
+    collections = [],
     setSelectedProduct,
     addToCart,
     favorites,
@@ -97,13 +103,14 @@ export default function ProductGrid() {
         const raw = sessionStorage.getItem('azraq_storefront_grid_state');
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (typeof parsed.visibleCount === 'number' && parsed.visibleCount >= 24) return parsed.visibleCount;
+          if (typeof parsed.visibleCount === 'number' && parsed.visibleCount >= 16) return parsed.visibleCount;
         }
       } catch (e) {}
     }
-    return 24;
+    return 16;
   });
 
+  // Always show the full interactive catalog directory by default on the landing page
   const [isCatalogExpanded, setIsCatalogExpanded] = useState(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -114,7 +121,7 @@ export default function ProductGrid() {
         }
       } catch (e) {}
     }
-    return false;
+    return true;
   });
 
   useEffect(() => {
@@ -139,9 +146,10 @@ export default function ProductGrid() {
     const valid = products.filter(
       (p) => p && p.main_image && Number(p.price) > 0 && p.stock !== 0 && p.status !== 'out_of_stock'
     );
-    const matching = valid.filter((p) =>
-      activeTabConfig.categories.includes(p.category) ||
-      activeTabConfig.categories.includes(p.primary_collection_name)
+    const matching = valid.filter(
+      (p) =>
+        activeTabConfig.categories.includes(p.category) ||
+        activeTabConfig.categories.includes(p.primary_collection_name)
     );
     const selected = [];
     const used = new Set();
@@ -153,7 +161,6 @@ export default function ProductGrid() {
         used.add(p.id);
       }
     }
-    // Fill remaining slots from general valid catalog if fast-boot has fewer than 3
     for (const p of valid) {
       if (selected.length >= 3) break;
       if (!used.has(p.id)) {
@@ -164,14 +171,17 @@ export default function ProductGrid() {
     return selected;
   }, [products, activeTabConfig]);
 
-  // All authentic categories from database
+  // All authentic categories sorted by product count
   const categories = useMemo(() => {
     if (!products || products.length === 0) return ['All'];
-    const set = new Set();
+    const countMap = new Map();
     products.forEach((p) => {
-      if (p.category) set.add(p.category);
+      if (p.category) countMap.set(p.category, (countMap.get(p.category) || 0) + 1);
     });
-    return ['All', ...Array.from(set).sort()];
+    const sorted = Array.from(countMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([name]) => name);
+    return ['All', ...sorted];
   }, [products]);
 
   const filteredAndSortedProducts = useMemo(() => {
@@ -217,144 +227,163 @@ export default function ProductGrid() {
   }, [products, activeCategory, searchQuery, sortBy, inStockOnly]);
 
   const displayedProducts = filteredAndSortedProducts.slice(0, visibleCount);
+  const activeCollectionSlug = useMemo(() => {
+    if (!activeCategory || activeCategory === 'All') return null;
+    return collections.find((c) => c.name === activeCategory)?.slug || null;
+  }, [activeCategory, collections]);
+
+  const showHotPicks = section === 'both' || section === 'hot-picks';
+  const showCatalog = section === 'catalog' || (section === 'both' && shouldShowFullCatalog);
 
   return (
-    <section id="popular-products" className="w-full select-none flex flex-col gap-10">
+    <section
+      id={section === 'catalog' ? 'all-products' : 'popular-products'}
+      className="w-full select-none flex flex-col gap-10"
+    >
       {/* 1. HOT PICKS FOR YOU (Exact Fabrid 3 Products + 1 Editorial Collection Card) */}
-      <div className="w-full space-y-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl sm:text-[28px] font-bold tracking-[-0.03em] text-[#111114] leading-tight">
-              {t('Hot picks for you', 'আপনার জন্য সেরা পছন্দ')}
-            </h2>
-            <p className="text-xs sm:text-[13px] text-zinc-500 mt-1">
-              {t('Loved by thousands of shoppers across Bangladesh', 'সারাদেশের হাজারো গ্রাহকের পছন্দের শীর্ষে')}
-            </p>
-          </div>
+      {showHotPicks && (
+        <div className="w-full space-y-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl sm:text-[28px] font-bold tracking-[-0.03em] text-[#111114] leading-tight">
+                {t('Hot picks for you', 'আপনার জন্য সেরা পছন্দ')}
+              </h2>
+              <p className="text-xs sm:text-[13px] text-zinc-500 mt-1">
+                {t('Loved by thousands of shoppers across Bangladesh', 'সারাদেশের হাজারো গ্রাহকের পছন্দের শীর্ষে')}
+              </p>
+            </div>
 
-          {/* Underline Category Switcher Tabs */}
-          <div className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar border-b border-zinc-100 md:border-b-0 pb-1 md:pb-0">
-            {HOT_PICK_TABS.map((tab) => {
-              const isActive = hotTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setHotTab(tab.key)}
-                  className={`relative pb-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                    isActive ? 'text-[#7C3AED]' : 'text-zinc-600 hover:text-[#111114]'
-                  }`}
-                >
-                  {t(tab.labelEn, tab.labelBn)}
-                  {isActive && (
-                    <span className="absolute left-0 right-0 bottom-0 h-[2px] rounded-full bg-[#7C3AED]" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 4-Column Fabrid Grid: 3 Live AZRAQ Product Cards + 1 Full-Bleed Editorial Collection Card */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
-          {hotPickProducts.map((p, idx) => (
-            <ProductCard
-              key={p.id}
-              product={p}
-              showCategory={false}
-              priority={idx < 3}
-              alwaysShowCta={idx === 0}
-              isNewBadge={idx === 0}
-            />
-          ))}
-
-          {/* 4th Card: Full-Bleed Dark Editorial Collection Promo Card */}
-          <div className="flex flex-col h-full">
-            <div
-              onClick={() => navigate(`/collection/${activeTabConfig.slug}`)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && navigate(`/collection/${activeTabConfig.slug}`)}
-              className="group relative w-full aspect-[4/4.35] rounded-[22px] overflow-hidden cursor-pointer bg-[#1F1B3A] shadow-sm hover:shadow-[0_16px_34px_-12px_rgba(17,17,20,0.28)] transition-all duration-300 flex flex-col justify-end p-5"
-            >
-              <img
-                src={assetUrl('/images/editorial/hotpicks-collection.jpg')}
-                alt={t(activeTabConfig.ctaTitleEn, activeTabConfig.ctaTitleBn)}
-                className="absolute inset-0 w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
-              />
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-[#111114]/90 via-[#111114]/35 to-transparent"
-              />
-
-              <div className="relative z-10 space-y-2.5">
-                <h3 className="text-base sm:text-[17px] font-bold text-white leading-snug tracking-[-0.02em]">
-                  {t(activeTabConfig.ctaTitleEn, activeTabConfig.ctaTitleBn)}
-                </h3>
-
-                <div className="flex items-center gap-0.5 text-white/90" aria-hidden="true">
-                  {[0, 1, 2, 3, 4].map((s) => (
-                    <Star key={s} className="w-3 h-3 fill-current" />
-                  ))}
-                </div>
-
-                <div className="pt-1">
+            {/* Underline Category Switcher Tabs */}
+            <div className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar border-b border-zinc-100 md:border-b-0 pb-1 md:pb-0">
+              {HOT_PICK_TABS.map((tab) => {
+                const isActive = hotTab === tab.key;
+                return (
                   <button
+                    key={tab.key}
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsCatalogExpanded(true);
-                      setTimeout(() => {
-                        document.getElementById('all-products-catalog')?.scrollIntoView({ behavior: 'smooth' });
-                      }, 80);
-                    }}
-                    className="w-full py-2.5 px-4 rounded-full bg-white hover:bg-[#7C3AED] text-[#111114] hover:text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                    onClick={() => setHotTab(tab.key)}
+                    className={`relative pb-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                      isActive ? 'text-[#7C3AED]' : 'text-zinc-600 hover:text-[#111114]'
+                    }`}
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
-                    <span>{t('View Collection', 'কালেকশন দেখুন')}</span>
+                    {t(tab.labelEn, tab.labelBn)}
+                    {isActive && (
+                      <span className="absolute left-0 right-0 bottom-0 h-[2px] rounded-full bg-[#7C3AED]" />
+                    )}
                   </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 4-Column Fabrid Grid: 3 Full-Bleed AZRAQ Product Cards + 1 Editorial Collection Card */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 items-stretch">
+            {hotPickProducts.map((p, idx) => (
+              <ProductCard
+                key={p.id}
+                product={p}
+                showCategory={false}
+                priority={idx < 3}
+                alwaysShowCta={idx === 0}
+                isNewBadge={idx === 0}
+              />
+            ))}
+
+            {/* 4th Card: Full-Bleed Dark Editorial Collection Promo Card */}
+            <div className="flex flex-col h-full">
+              <div
+                onClick={() => navigate(`/collection/${activeTabConfig.slug}`)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) =>
+                  (e.key === 'Enter' || e.key === ' ') && navigate(`/collection/${activeTabConfig.slug}`)
+                }
+                className="group relative w-full aspect-square rounded-[22px] overflow-hidden cursor-pointer bg-[#1F1B3A] shadow-sm hover:shadow-[0_16px_34px_-12px_rgba(17,17,20,0.28)] transition-all duration-300 flex flex-col justify-end p-4 sm:p-5"
+              >
+                <img
+                  src={assetUrl('/images/editorial/hotpicks-collection.jpg')}
+                  alt={t(activeTabConfig.ctaTitleEn, activeTabConfig.ctaTitleBn)}
+                  className="absolute inset-0 w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-t from-[#111114]/90 via-[#111114]/35 to-transparent"
+                />
+
+                <div className="relative z-10 space-y-2.5">
+                  <h3 className="text-sm sm:text-[17px] font-bold text-white leading-snug tracking-[-0.02em]">
+                    {t(activeTabConfig.ctaTitleEn, activeTabConfig.ctaTitleBn)}
+                  </h3>
+
+                  <div className="flex items-center gap-0.5 text-white/90" aria-hidden="true">
+                    {[0, 1, 2, 3, 4].map((s) => (
+                      <Star key={s} className="w-3 h-3 fill-current" />
+                    ))}
+                  </div>
+
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/collection/${activeTabConfig.slug}`);
+                      }}
+                      className="w-full py-2 px-4 rounded-full bg-white hover:bg-[#7C3AED] text-[#111114] hover:text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+                      <span>{t('View Collection', 'কালেকশন দেখুন')}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-            {/* Spacer aligning height with adjacent cards' title + stars */}
-            <div className="hidden lg:block pt-3 px-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsCatalogExpanded((prev) => !prev);
-                  setTimeout(() => {
+              <div className="pt-3 px-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCatalogExpanded(true);
                     document.getElementById('all-products-catalog')?.scrollIntoView({ behavior: 'smooth' });
-                  }, 80);
-                }}
-                className="text-xs font-semibold text-zinc-500 hover:text-[#7C3AED] transition-colors cursor-pointer"
-              >
-                {shouldShowFullCatalog
-                  ? t('Hide full 1,200+ catalog ↑', 'সম্পূর্ণ ক্যাটালগ বন্ধ করুন ↑')
-                  : t('Browse all 1,200+ products →', 'সব ১২০০+ পণ্য একসাথে দেখুন →')}
-              </button>
+                  }}
+                  className="text-xs font-semibold text-zinc-500 hover:text-[#7C3AED] transition-colors cursor-pointer"
+                >
+                  {t('Browse all 1,200+ products →', 'সব ১২০০+ পণ্য একসাথে দেখুন →')}
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* 2. COMPLETE AUTHENTIC CATALOG DIRECTORY (ALL 1,206 PRODUCTS PRESERVED) */}
-      {shouldShowFullCatalog && (
+      {/* 2. ALWAYS-READY COMPLETE CATALOG DIRECTORY (ALL 1,206 PRODUCTS) */}
+      {showCatalog && (
         <div
           id="all-products-catalog"
-          className="rounded-[28px] bg-white border border-[#ECE9F6] p-5 sm:p-7 flex flex-col gap-6 shadow-[0_6px_28px_-10px_rgba(17,17,20,0.06)]"
+          className="rounded-[28px] bg-white border border-[#ECE9F6] p-5 sm:p-7 flex flex-col gap-6 shadow-[0_6px_28px_-10px_rgba(17,17,20,0.06)] scroll-mt-24"
         >
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#F1EEF9]">
-            <div className="flex items-center gap-3">
-              <h3 className="text-lg sm:text-xl font-bold text-[#111114] tracking-[-0.02em]">
-                {t('Browse All Products', 'সকল পণ্য দেখুন')}
+            <div className="flex items-center gap-3 flex-wrap">
+              <h3 className="text-xl sm:text-2xl font-bold text-[#111114] tracking-[-0.025em]">
+                {activeCategory && activeCategory !== 'All'
+                  ? activeCategory
+                  : t('Explore Complete Catalog', 'সম্পূর্ণ প্রোডাক্ট ক্যাটালগ')}
               </h3>
               <span className="text-xs font-semibold text-[#7C3AED] bg-[#F6F4FE] px-3 py-1 rounded-full tabular-nums">
-                {filteredAndSortedProducts.length} {t('Items', 'টি')}
+                {filteredAndSortedProducts.length} {t('Products', 'টি পণ্য')}
               </span>
             </div>
 
             <div className="flex items-center gap-2">
+              {activeCollectionSlug && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/collection/${activeCollectionSlug}`)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-[#7C3AED] hover:bg-[#6D28D9] transition-colors cursor-pointer"
+                >
+                  <span>{t('Open Full Category Page', 'পূর্ণ ক্যাটাগরি পেজ')}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={syncWithEasyDrop}
@@ -394,12 +423,11 @@ export default function ProductGrid() {
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-[#F1EEF9]">
-              {/* Filter Search */}
               <div className="relative flex-1 sm:max-w-xs">
                 <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder={t('Filter within catalog...', 'পণ্য ফিল্টার করুন...')}
+                  placeholder={t('Search within 1,200+ products...', '১২০০+ পণ্যের মধ্যে খুঁজুন...')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-9 pr-8 py-2 rounded-full bg-[#F6F4FE] border border-transparent focus:border-[#7C3AED] focus:bg-white text-xs text-[#111114] focus:outline-none"
@@ -415,7 +443,6 @@ export default function ProductGrid() {
                 )}
               </div>
 
-              {/* Sort & In-Stock */}
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-xs text-zinc-500 flex items-center gap-1 font-medium mr-1">
                   <ArrowUpDown className="w-3 h-3" />
@@ -454,7 +481,7 @@ export default function ProductGrid() {
             </div>
           </div>
 
-          {/* 4-Column Fabrid Full Catalog Grid */}
+          {/* 4-Column Full-Bleed Catalog Grid */}
           {displayedProducts.length === 0 ? (
             <div className="bg-[#F6F4FE] rounded-2xl p-10 text-center text-zinc-500">
               <p className="text-sm font-medium">{t('No products found matching your filter.', 'কোন পণ্য পাওয়া যায়নি।')}</p>
@@ -471,7 +498,7 @@ export default function ProductGrid() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 items-stretch">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 items-stretch">
               {displayedProducts.map((product, idx) => (
                 <ProductCard
                   key={product.id}

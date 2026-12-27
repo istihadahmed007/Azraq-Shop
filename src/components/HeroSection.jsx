@@ -145,16 +145,16 @@ export default function HeroSection() {
               className="group w-[156px] lg:w-[172px] rounded-[20px] bg-gradient-to-b from-[#A5A6FA] via-[#7A71F3] to-[#5741D9] p-3 text-center text-white shadow-[0_12px_28px_-8px_rgba(87,65,217,0.45)] cursor-pointer transition-transform duration-200 hover:-translate-y-0.5 flex flex-col items-center justify-between gap-2.5"
               title={spotlightProduct.name}
             >
-              {/* Clean Spotlight Product Image */}
-              <div className="w-[84px] h-[84px] lg:w-[92px] lg:h-[92px] rounded-2xl bg-white/95 p-1.5 shadow-sm overflow-hidden flex items-center justify-center shrink-0">
+              {/* Clean Full-Bleed Spotlight Product Image */}
+              <div className="relative w-full aspect-square max-w-[106px] rounded-2xl bg-white overflow-hidden shadow-sm shrink-0">
                 <ProductImage
                   src={spotlightProduct.main_image}
                   alt={spotlightProduct.name}
-                  fit="contain"
-                  aspectRatio="square"
+                  fit="cover"
+                  aspectRatio="auto"
                   priority
-                  containerClassName="!border-0 !bg-transparent w-full h-full"
-                  className="group-hover:scale-105 transition-transform duration-300"
+                  containerClassName="!absolute !inset-0 !w-full !h-full !rounded-none !border-0 !bg-transparent"
+                  className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
 

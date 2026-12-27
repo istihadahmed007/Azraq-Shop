@@ -16,6 +16,7 @@ export { default as NavigationDock } from './NavigationDock.jsx';
 // ==========================================
 export { default as HeroSection } from './HeroSection.jsx';
 export { default as BrowseByCategoriesSection } from './BrowseByCategoriesSection.jsx';
+export { default as CategoryShowcasesSection } from './CategoryShowcasesSection.jsx';
 export { default as TrendingRightNowSection } from './TrendingRightNowSection.jsx';
 export { default as PromotionalBannersSection } from './PromotionalBannersSection.jsx';
 export { default as FeaturedCollectionsSection } from './FeaturedCollectionsSection.jsx';

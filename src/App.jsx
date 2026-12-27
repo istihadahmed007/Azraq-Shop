@@ -6,6 +6,7 @@ import {
   Header,
   HeroSection,
   BrowseByCategoriesSection,
+  CategoryShowcasesSection,
   TrendingRightNowSection,
   ShopByCollectionSection,
   ProductGrid,
@@ -196,7 +197,7 @@ function StorefrontContent() {
         <main className="transition-all duration-150 flex flex-col gap-12 sm:gap-14 lg:gap-16 w-full min-w-0 max-w-full pb-8">
           <RouteErrorBoundary>
             <Routes>
-              {/* 1. Home Page Route: Exact Fabrid Reference Editorial Flow */}
+              {/* 1. Home Page Route: Editorial Composition + Rich Category-Segmented Showcases */}
               <Route
                 path="/"
                 element={
@@ -204,22 +205,25 @@ function StorefrontContent() {
                     {/* Section 1: Rounded Atmospheric Hero with Notched Cutout Card */}
                     <HeroSection />
 
-                    {/* Section 2: Featured Categories (4 Tall Studio Cards + More Strip) */}
+                    {/* Section 2: Featured Categories (4 Studio Cards + All Collections Quick Bar) */}
                     <BrowseByCategoriesSection />
 
-                    {/* Section 3: Hot Picks for You (3 Products + 1 Editorial Card + Full Catalog) */}
-                    <ProductGrid />
+                    {/* Section 3: Hot Picks for You (3 Full-Bleed Products + 1 Editorial Card) */}
+                    <ProductGrid section="hot-picks" />
 
                     {/* Section 4: Asymmetric Editorial Split Promo Banner */}
                     <PromotionalBannersSection />
 
-                    {/* Section 5: Curated Gadgets & IT Accessories Carousel */}
-                    <TrendingRightNowSection />
+                    {/* Section 5: Rich Category-Segmented Department Showcases (40+ Products across Categories) */}
+                    <CategoryShowcasesSection />
+
+                    {/* Section 6: Always-Visible Complete 1,206-Product Filterable Catalog Explorer */}
+                    <ProductGrid section="catalog" />
 
                     {/* Browsing History (Active only when history exists) */}
                     <RecentlyViewedSection />
 
-                    {/* Section 6: Bottom Customer Assurance Strip */}
+                    {/* Section 7: Bottom Customer Assurance Strip */}
                     <BrandValuePanel />
                   </>
                 }
