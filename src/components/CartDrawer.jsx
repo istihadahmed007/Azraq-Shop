@@ -1,12 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Trash2, ArrowRight, ShoppingBag, Tag, CheckCircle2 } from 'lucide-react';
+import {
+  X, Trash2, ArrowRight, ShoppingBag, Tag, CheckCircle2,
+  Truck, Minus, Plus, Sparkles, ShieldCheck
+} from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import ProductImage from './common/ProductImage';
+import { AzraqBrandSymbol } from './AzraqLogo';
+import { PaymentTrustStrip } from './common/PaymentBrandLogos';
 import { generateProductSlug } from '../utils/productUtils';
+import { formatBdtAmount } from '../services/paymentService';
 
 /**
- * AZRAQ Shop — Futuristic Icy-Blue Glassmorphic Cart Drawer
+ * AZRAQ Shop — Editorial Studio Shopping Bag Drawer
+ * Balanced 3-zone layout with crisp alignment, full-bleed product cards,
+ * free-delivery progress, collapsible promo code, and direct checkout dock.
  */
 export default function CartDrawer() {
   const navigate = useNavigate();
@@ -16,6 +24,7 @@ export default function CartDrawer() {
     setIsCartOpen,
     updateCartQty,
     removeFromCart,
+    clearCart,
     cartSubtotal,
     isFreeDelivery,
     deliveryArea,
@@ -23,6 +32,7 @@ export default function CartDrawer() {
     deliveryFee,
     appliedPromo,
     applyPromoCode,
+    removePromoCode,
     cartTotal,
     totalCartItems,
     setIsCheckoutOpen,
@@ -30,6 +40,17 @@ export default function CartDrawer() {
   } = useShop();
 
   const [promoInput, setPromoInput] = useState('');
+  const [showPromoBox, setShowPromoBox] = useState(false);
+
+  // Dismiss on Escape key
+  useEffect(() => {
+    if (!isCartOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsCartOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isCartOpen, setIsCartOpen]);
 
   if (!isCartOpen) return null;
 
@@ -40,290 +61,439 @@ export default function CartDrawer() {
   const handleApplyPromo = (e) => {
     e.preventDefault();
     if (promoInput.trim()) {
-      applyPromoCode(promoInput);
-      setPromoInput('');
+      const ok = applyPromoCode(promoInput);
+      if (ok) {
+        setPromoInput('');
+        setShowPromoBox(false);
+      }
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-200 select-none">
-
-      {/* Backdrop overlay */}
+    <div
+      className="fixed inset-0 z-50 flex justify-end azraq-overlay-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="shopping-bag-title"
+    >
+      {/* Dimmed Backdrop (Light Dismiss) */}
       <div
-        className="absolute inset-0"
+        className="fixed inset-0 bg-[#111114]/45 backdrop-blur-[3px] animate-in fade-in duration-200"
         onClick={() => setIsCartOpen(false)}
+        aria-hidden="true"
       />
 
-      {/* Drawer Panel */}
-      <div className="absolute inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col justify-between">
-
-          {/* Header */}
-          <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-white">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[#185ADB]">
-                <ShoppingBag className="w-4 h-4" />
+      {/* Drawer Sheet — Full width on mobile, crisp 440px panel on tablet/desktop */}
+      <aside
+        className="relative z-10 w-full sm:w-[440px] max-w-full h-[100dvh] bg-white border-l border-[#ECE9F6] shadow-2xl flex flex-col azraq-overlay-surface animate-in slide-in-from-right duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* 1. HEADER */}
+        <header className="shrink-0 px-5 py-4 bg-white border-b border-[#F1EEF9] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <AzraqBrandSymbol size="xs" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2
+                  id="shopping-bag-title"
+                  className="text-[15px] sm:text-base font-extrabold text-[#111114] tracking-[-0.02em] truncate"
+                >
+                  {t("Shopping Bag", "শপিং ব্যাগ")}
+                </h2>
+                <span className="inline-flex items-center justify-center min-w-[24px] h-6 px-2 rounded-full bg-[#7C3AED] text-white text-[11px] font-bold tabular-nums">
+                  {totalCartItems}
+                </span>
               </div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                {t("Shopping Bag", "আপনার শপিং ব্যাগ")}
-              </h2>
-              <span className="px-2 py-0.5 rounded-full bg-[#185ADB] text-white text-xs font-semibold">
-                {totalCartItems}
-              </span>
+              <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+                {cart.length === 0
+                  ? t("Ready for your picks", "আপনার পছন্দের পণ্য যোগ করুন")
+                  : t("Verified stock · Fast Bangladesh delivery", "ভেরিফাইড স্টক · দ্রুত ডেলিভারি")}
+              </p>
             </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {cart.length > 1 && (
+              <button
+                type="button"
+                onClick={clearCart}
+                className="px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-[#71717A] hover:text-rose-600 hover:bg-rose-50 transition-colors"
+              >
+                {t("Clear", "মুছুন")}
+              </button>
+            )}
             <button
+              type="button"
               onClick={() => setIsCartOpen(false)}
-              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-500 hover:text-slate-800 transition-colors"
-              aria-label="Close cart"
+              aria-label={t("Close shopping bag", "শপিং ব্যাগ বন্ধ করুন")}
+              className="w-9 h-9 rounded-full bg-[#F6F4FE] hover:bg-[#EAE5FC] text-[#52525B] hover:text-[#111114] flex items-center justify-center transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
+        </header>
 
-          {/* Free Delivery Meter */}
-          <div className="p-3.5 bg-slate-50 border-b border-slate-200 text-xs">
-            <div className="flex items-center justify-between font-semibold text-slate-900 mb-1.5">
-              <span>
+        {/* 2. FREE DELIVERY METER */}
+        {cart.length > 0 && (
+          <div className="shrink-0 px-5 py-3 bg-[#F6F4FE]/80 border-b border-[#ECE9F6]">
+            <div className="flex items-center justify-between gap-2 text-xs mb-2">
+              <div className="flex items-center gap-1.5 font-semibold text-[#111114] min-w-0">
                 {isFreeDelivery ? (
-                  <span className="text-emerald-700 flex items-center gap-1 font-semibold">
-                    <CheckCircle2 className="w-3.5 h-3.5 inline text-emerald-600" />
-                    {t("You unlocked FREE Nationwide Delivery!", "আপনি ফ্রি ডেলিভারি আনলক করেছেন!")}
-                  </span>
+                  <>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span className="text-emerald-700 truncate">
+                      {t("FREE Nationwide Delivery unlocked!", "ফ্রি ডেলিভারি আনলক হয়েছে!")}
+                    </span>
+                  </>
                 ) : (
-                  <span>
-                    {t("Add", "আরও")} <strong className="text-[#185ADB]">৳{remainingForFreeDelivery.toLocaleString()}</strong> {t("for FREE delivery", "টাকার পণ্যে ফ্রি ডেলিভারি")}
-                  </span>
+                  <>
+                    <Truck className="w-4 h-4 text-[#7C3AED] shrink-0" />
+                    <span className="truncate">
+                      {t("Add", "আরও")}{' '}
+                      <strong className="text-[#7C3AED] tabular-nums">
+                        ৳{remainingForFreeDelivery.toLocaleString()}
+                      </strong>{' '}
+                      {t("for FREE delivery", "যোগ করলে ফ্রি ডেলিভারি")}
+                    </span>
+                  </>
                 )}
-              </span>
-              <span className="text-[10px] text-slate-500 font-mono font-medium">
+              </div>
+              <span className="text-[11px] font-bold text-[#6D28D9] tabular-nums shrink-0">
                 {Math.round(freeDeliveryProgress)}%
               </span>
             </div>
-            {/* Progress Bar */}
-            <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-[#E5DFF9] overflow-hidden">
               <div
-                className="h-full bg-[#185ADB] rounded-full transition-all duration-500"
+                className={`h-full rounded-full transition-all duration-500 ${
+                  isFreeDelivery ? 'bg-emerald-500' : 'bg-gradient-to-r from-[#7C3AED] to-[#9333EA]'
+                }`}
                 style={{ width: `${freeDeliveryProgress}%` }}
               />
             </div>
           </div>
+        )}
 
-          {/* Cart Item List */}
-          <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-2.5">
-            {cart.length === 0 ? (
-              <div className="py-16 text-center space-y-3.5">
-                <div className="w-14 h-14 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center mx-auto text-[#185ADB] shadow-2xs">
-                  <ShoppingBag className="w-7 h-7" />
-                </div>
-                <p className="text-sm font-bold text-slate-900">
-                  {t("Your bag is currently empty", "আপনার ব্যাগটি খালি রয়েছে")}
-                </p>
-                <p className="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
-                  {t(
-                    "Discover everyday essentials curated for modern living in Bangladesh.",
-                    "আমাদের কালেকশন থেকে আপনার পছন্দের পণ্যটি বেছে নিন।"
-                  )}
-                </p>
-                <button
-                  onClick={() => setIsCartOpen(false)}
-                  className="px-5 py-2.5 rounded-lg bg-[#185ADB] hover:bg-[#1044A3] text-white text-xs font-semibold transition-colors shadow-xs"
-                >
-                  {t("Explore Catalog", "পণ্য কালেকশন দেখুন")}
-                </button>
+        {/* 3. SCROLLABLE ITEMS + DELIVERY & PROMO OPTIONS */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
+          {cart.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center py-12 px-4">
+              <div className="w-16 h-16 rounded-[22px] bg-[#F6F4FE] border border-[#E7E2FA] flex items-center justify-center text-[#7C3AED] mb-4">
+                <ShoppingBag className="w-7 h-7" />
               </div>
-            ) : (
-              cart.map((item, idx) => (
-                <div
-                  key={`${item.product.id}-${item.variant}-${idx}`}
-                  className="flex gap-3 p-3 rounded-xl bg-white border border-slate-200 shadow-2xs"
-                >
-                  {/* Thumbnail (Strictly Contain) */}
-                  <div
-                    onClick={() => {
-                      setIsCartOpen(false);
-                      if (item.product) {
-                        navigate(`/product/${generateProductSlug(item.product)}`);
-                      }
-                    }}
-                    className="card-image-wrapper w-16 h-16 rounded-lg bg-slate-50 border border-slate-200 flex-shrink-0 flex items-center justify-center p-1 overflow-hidden cursor-pointer"
-                  >
-                    <ProductImage
-                      src={item.product.main_image}
-                      alt={item.product.name}
-                      fit="contain"
-                      aspectRatio="square"
-                    />
-                  </div>
+              <h3 className="text-base font-extrabold text-[#111114] tracking-tight">
+                {t("Your shopping bag is empty", "আপনার শপিং ব্যাগটি খালি")}
+              </h3>
+              <p className="text-xs text-[#71717A] max-w-[260px] mt-1.5 leading-relaxed">
+                {t(
+                  "Add curated gadgets, fashion, or everyday essentials to unlock express checkout & free delivery over ৳3,000.",
+                  "পছন্দের গ্যাজেট, ফ্যাশন বা নিত্যপ্রয়োজনীয় পণ্য যোগ করুন — ৳৩,০০০+ অর্ডারে ফ্রি ডেলিভারি!"
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsCartOpen(false)}
+                className="mt-5 px-6 py-3 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold shadow-md shadow-[#7C3AED]/20 transition-all inline-flex items-center gap-2"
+              >
+                <span>{t("Explore Products", "প্রোডাক্ট দেখুন")}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Product Cards List */}
+              <ul className="space-y-3" aria-label={t("Items in shopping bag", "ব্যাগের পণ্যসমূহ")}>
+                {cart.map((item, idx) => {
+                  const unitPrice = Number(item.product?.price || 0);
+                  const lineTotal = unitPrice * (item.quantity || 1);
+                  const displayName = item.product?.name || 'AZRAQ Item';
 
-                  {/* Details */}
-                  <div className="flex-1 flex flex-col justify-between min-w-0">
-                    <div>
-                      <div className="flex items-start justify-between gap-1.5">
-                        <h4
-                          onClick={() => {
-                            setIsCartOpen(false);
-                            if (item.product) {
-                              navigate(`/product/${generateProductSlug(item.product)}`);
-                            }
-                          }}
-                          className="text-xs font-semibold text-slate-900 line-clamp-1 hover:text-[#185ADB] cursor-pointer transition-colors"
-                        >
-                          {item.product.name.split('—')[1] || item.product.name}
-                        </h4>
-                        <button
-                          onClick={() => removeFromCart(item.product.id, item.variant)}
-                          className="text-slate-400 hover:text-rose-600 transition-colors p-1"
-                          title="Remove item"
-                          aria-label="Remove item"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                  return (
+                    <li
+                      key={`${item.product.id}-${item.variant}-${idx}`}
+                      className="group flex items-stretch gap-3.5 p-3 rounded-2xl bg-white border border-[#ECE9F6] hover:border-[#D6CDF5] shadow-[0_2px_10px_rgba(17,17,20,0.03)] transition-all"
+                    >
+                      {/* Full-bleed 1:1 Studio Thumbnail */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsCartOpen(false);
+                          if (item.product) {
+                            navigate(`/product/${generateProductSlug(item.product)}`);
+                          }
+                        }}
+                        className="w-[84px] h-[84px] rounded-xl bg-[#F6F4FE] overflow-hidden shrink-0 border border-[#F1EEF9] focus:outline-none"
+                        aria-label={displayName}
+                      >
+                        <ProductImage
+                          src={item.product.main_image}
+                          alt={displayName}
+                          fit="cover"
+                          aspectRatio="square"
+                        />
+                      </button>
+
+                      {/* Perfectly Aligned Details Column */}
+                      <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+                        {/* Top: Title + Remove Button */}
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsCartOpen(false);
+                              if (item.product) {
+                                navigate(`/product/${generateProductSlug(item.product)}`);
+                              }
+                            }}
+                            className="text-left text-[13px] font-bold text-[#111114] leading-snug line-clamp-2 hover:text-[#7C3AED] transition-colors"
+                          >
+                            {displayName}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => removeFromCart(item.product.id, item.variant)}
+                            className="w-7 h-7 rounded-full text-[#A1A1AA] hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors shrink-0 -mt-0.5 -mr-1"
+                            title={t("Remove item", "পণ্যটি সরান")}
+                            aria-label={`${t("Remove", "সরান")} ${displayName}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Middle: Variant Pill + Unit Price */}
+                        <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                          {item.variant && item.variant !== 'Default' && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#F6F4FE] border border-[#EAE5FC] text-[10px] font-semibold text-[#6D28D9]">
+                              {item.variant}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-[#71717A] tabular-nums">
+                            ৳{unitPrice.toLocaleString()} {item.quantity > 1 ? `× ${item.quantity}` : ''}
+                          </span>
+                        </div>
+
+                        {/* Bottom: Tactile Pill Stepper + Bold Line Total */}
+                        <div className="flex items-center justify-between gap-2 pt-2 mt-auto">
+                          <div className="inline-flex items-center rounded-full bg-[#F6F4FE] border border-[#E7E2FA] p-0.5">
+                            <button
+                              type="button"
+                              onClick={() => updateCartQty(item.product.id, item.variant, item.quantity - 1)}
+                              className="w-7 h-7 rounded-full bg-white hover:bg-[#111114] hover:text-white text-[#111114] flex items-center justify-center transition-colors shadow-2xs"
+                              aria-label={t("Decrease quantity", "পরিমাণ কমান")}
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <span className="min-w-[28px] text-center text-xs font-extrabold text-[#111114] tabular-nums">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateCartQty(item.product.id, item.variant, item.quantity + 1)}
+                              className="w-7 h-7 rounded-full bg-white hover:bg-[#7C3AED] hover:text-white text-[#111114] flex items-center justify-center transition-colors shadow-2xs"
+                              aria-label={t("Increase quantity", "পরিমাণ বাড়ান")}
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+
+                          <span className="text-[15px] font-extrabold text-[#111114] tabular-nums tracking-tight">
+                            ৳{lineTotal.toLocaleString()}
+                          </span>
+                        </div>
                       </div>
-                      <p className="text-[11px] text-[#185ADB] font-medium">
-                        {item.variant}
-                      </p>
-                    </div>
+                    </li>
+                  );
+                })}
+              </ul>
 
-                    <div className="flex items-center justify-between pt-1">
-                      {/* Qty Controls */}
-                      <div className="flex items-center bg-slate-50 rounded-lg overflow-hidden border border-slate-200">
-                        <button
-                          onClick={() => updateCartQty(item.product.id, item.variant, item.quantity - 1)}
-                          className="px-2 py-0.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
-                          aria-label="Decrease quantity"
-                        >
-                          -
-                        </button>
-                        <span className="px-2 text-xs font-semibold text-slate-900 font-mono">
-                          {item.quantity}
-                        </span>
-                        <button
-                          onClick={() => updateCartQty(item.product.id, item.variant, item.quantity + 1)}
-                          className="px-2 py-0.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
-                          aria-label="Increase quantity"
-                        >
-                          +
-                        </button>
-                      </div>
-
-                      {/* Total for item */}
-                      <span className="text-xs font-bold text-slate-900">
-                        ৳{(item.product.price * item.quantity).toLocaleString()}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* Footer Checkout Summary */}
-          {cart.length > 0 && (
-            <div className="p-4 bg-white border-t border-slate-200 space-y-3">
-
-              {/* Delivery Zone Toggle */}
-              <div className="space-y-1">
-                <span className="text-xs font-semibold text-slate-900 block uppercase tracking-wide">
-                  {t("Delivery Area in Bangladesh", "ডেলিভারি এলাকা")}:
-                </span>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <button
-                    onClick={() => setDeliveryArea('inside')}
-                    className={`py-2 px-3 rounded-lg font-semibold transition-colors text-center border ${
-                      deliveryArea === 'inside'
-                        ? 'bg-[#185ADB] text-white border-[#185ADB] shadow-xs'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {t("Inside Dhaka", "ঢাকার ভেতরে")} (৳80)
-                  </button>
-                  <button
-                    onClick={() => setDeliveryArea('outside')}
-                    className={`py-2 px-3 rounded-lg font-semibold transition-colors text-center border ${
-                      deliveryArea === 'outside'
-                        ? 'bg-[#185ADB] text-white border-[#185ADB] shadow-xs'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {t("Outside Dhaka", "ঢাকার বাইরে")} (৳150)
-                  </button>
-                </div>
-              </div>
-
-              {/* Promo Code Input */}
-              <form onSubmit={handleApplyPromo} className="flex gap-2">
-                <div className="relative flex-1">
-                  <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder={t("Promo Code (try AZRAQNEW)", "প্রমো কোড লিখুন...")}
-                    value={promoInput}
-                    onChange={(e) => setPromoInput(e.target.value)}
-                    className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 text-xs text-slate-900 uppercase font-mono placeholder:normal-case placeholder:font-sans border border-slate-200 focus:border-[#185ADB] focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-900 text-white text-xs font-semibold transition-colors"
-                >
-                  {t("Apply", "প্রয়োগ")}
-                </button>
-              </form>
-
-              {appliedPromo && (
-                <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-200">
-                  <span>{appliedPromo.code} {t("Applied", "প্রযুক্ত")}</span>
-                  <span>-৳{appliedPromo.discount.toLocaleString()}</span>
-                </div>
-              )}
-
-              {/* Financial Calculation Breakdown */}
-              <div className="space-y-1 text-xs text-slate-500 pt-2 border-t border-slate-200">
-                <div className="flex justify-between">
-                  <span>{t("Subtotal", "সাবটোটাল")}</span>
-                  <span className="font-semibold text-slate-900">৳{cartSubtotal.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>{t("Delivery Fee", "ডেলিভারি চার্জ")}</span>
-                  <span className="font-semibold text-slate-900">
-                    {deliveryFee === 0 ? (
-                      <span className="text-emerald-700 uppercase font-bold">{t("FREE", "ফ্রি")}</span>
-                    ) : (
-                      `৳${deliveryFee}`
-                    )}
+              {/* Delivery Zone Selector (Clean Aligned Cards) */}
+              <div className="p-3.5 rounded-2xl bg-[#FAFAFD] border border-[#ECE9F6] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#52525B]">
+                    {t("Delivery Zone", "ডেলিভারি এলাকা")}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#71717A]">
+                    {deliveryArea === 'inside'
+                      ? t("24–48 hrs", "২৪–৪৮ ঘণ্টা")
+                      : t("2–4 days", "২–৪ দিন")}
                   </span>
                 </div>
-                {appliedPromo && (
-                  <div className="flex justify-between text-emerald-700 font-semibold">
-                    <span>{t("Promo Discount", "ডিসকাউন্ট")}</span>
-                    <span>-৳{appliedPromo.discount.toLocaleString()}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-base font-bold text-slate-900 pt-1.5 border-t border-slate-200">
-                  <span>{t("Estimated Total", "সর্বমোট")}</span>
-                  <span className="text-lg text-[#185ADB]">৳{cartTotal.toLocaleString()}</span>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("Delivery Area", "ডেলিভারি এলাকা")}>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={deliveryArea === 'inside'}
+                    onClick={() => setDeliveryArea('inside')}
+                    className={`py-2.5 px-3 rounded-xl border text-left transition-all flex items-center justify-between gap-1 ${
+                      deliveryArea === 'inside'
+                        ? 'bg-[#7C3AED] text-white border-[#7C3AED] shadow-xs'
+                        : 'bg-white text-[#27272A] border-[#E7E5F0] hover:border-[#C4B5FD]'
+                    }`}
+                  >
+                    <span className="text-xs font-bold leading-none">{t("Inside Dhaka", "ঢাকার ভেতরে")}</span>
+                    <span className={`text-[11px] font-extrabold tabular-nums ${deliveryArea === 'inside' ? 'text-white/95' : 'text-[#7C3AED]'}`}>
+                      {isFreeDelivery ? t("FREE", "ফ্রি") : '৳80'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={deliveryArea === 'outside'}
+                    onClick={() => setDeliveryArea('outside')}
+                    className={`py-2.5 px-3 rounded-xl border text-left transition-all flex items-center justify-between gap-1 ${
+                      deliveryArea === 'outside'
+                        ? 'bg-[#7C3AED] text-white border-[#7C3AED] shadow-xs'
+                        : 'bg-white text-[#27272A] border-[#E7E5F0] hover:border-[#C4B5FD]'
+                    }`}
+                  >
+                    <span className="text-xs font-bold leading-none">{t("Outside Dhaka", "ঢাকার বাইরে")}</span>
+                    <span className={`text-[11px] font-extrabold tabular-nums ${deliveryArea === 'outside' ? 'text-white/95' : 'text-[#7C3AED]'}`}>
+                      {isFreeDelivery ? t("FREE", "ফ্রি") : '৳150'}
+                    </span>
+                  </button>
                 </div>
               </div>
 
-              {/* Checkout Action Button */}
-              <button
-                onClick={() => {
-                  setIsCartOpen(false);
-                  setIsCheckoutOpen(true);
-                }}
-                className="w-full flex items-center justify-between px-5 py-3 rounded-lg bg-[#185ADB] hover:bg-[#1044A3] text-white font-semibold text-sm shadow-xs transition-colors cursor-pointer"
-              >
-                <span>{t("PROCEED TO CHECKOUT", "চেকআউট করুন")}</span>
-                <span className="w-7 h-7 rounded-md bg-white/20 text-white flex items-center justify-center">
+              {/* Compact Promo Code Card */}
+              <div className="p-3.5 rounded-2xl bg-[#FAFAFD] border border-[#ECE9F6]">
+                {appliedPromo ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                        <Tag className="w-3.5 h-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-emerald-800 truncate">
+                          {appliedPromo.code} {t("Applied", "চালু হয়েছে")}
+                        </p>
+                        <p className="text-[11px] text-emerald-600 font-semibold tabular-nums">
+                          {t("You saved", "সাশ্রয়")} ৳{appliedPromo.discount.toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                    {removePromoCode && (
+                      <button
+                        type="button"
+                        onClick={removePromoCode}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-bold text-[#71717A] hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                      >
+                        {t("Remove", "সরান")}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowPromoBox(v => !v)}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#111114] hover:text-[#7C3AED] transition-colors"
+                      >
+                        <Tag className="w-3.5 h-3.5 text-[#7C3AED]" />
+                        <span>{t("Have a promo code?", "প্রমো কোড আছে?")}</span>
+                      </button>
+
+                      {/* 1-Click Promo Chip */}
+                      <button
+                        type="button"
+                        onClick={() => applyPromoCode('AZRAQNEW')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F6F4FE] hover:bg-[#EAE5FC] border border-[#DDD6FE] text-[10px] font-extrabold text-[#6D28D9] transition-colors"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>AZRAQNEW (-৳200)</span>
+                      </button>
+                    </div>
+
+                    {showPromoBox && (
+                      <form onSubmit={handleApplyPromo} className="flex gap-2">
+                        <input
+                          type="text"
+                          name="promoCode"
+                          autoCorrect="off"
+                          autoCapitalize="characters"
+                          spellCheck={false}
+                          placeholder={t("Enter code (e.g. AZRAQNEW)", "কোড লিখুন (যেমন AZRAQNEW)")}
+                          value={promoInput}
+                          onChange={(e) => setPromoInput(e.target.value)}
+                          className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#E4E4EA] text-xs text-[#111114] uppercase font-mono placeholder:normal-case placeholder:font-sans focus:border-[#7C3AED] focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          className="px-4 py-2 rounded-xl bg-[#111114] hover:bg-[#27272A] text-white text-xs font-bold transition-colors shrink-0"
+                        >
+                          {t("Apply", "প্রয়োগ")}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* 4. SLEEK COMPACT CHECKOUT DOCK (STICKY BOTTOM) */}
+        {cart.length > 0 && (
+          <footer className="shrink-0 px-5 pt-3.5 pb-4 bg-white border-t border-[#ECE9F6] shadow-[0_-8px_24px_rgba(17,17,20,0.04)] space-y-3">
+            {/* Compact Breakdown */}
+            <div className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between text-[#52525B]">
+                <span>{t("Subtotal", "সাবটোটাল")} ({totalCartItems} {t(totalCartItems === 1 ? 'item' : 'items', 'টি পণ্য')})</span>
+                <span className="font-semibold text-[#111114] tabular-nums">৳{cartSubtotal.toLocaleString()}</span>
+              </div>
+              <div className="flex items-center justify-between text-[#52525B]">
+                <span>{t("Delivery", "ডেলিভারি")} ({deliveryArea === 'inside' ? t("Dhaka", "ঢাকা") : t("Outside", "বাইরে")})</span>
+                <span className="font-semibold tabular-nums">
+                  {deliveryFee === 0 ? (
+                    <span className="text-emerald-600 font-extrabold">{t("FREE", "ফ্রি")}</span>
+                  ) : (
+                    <span className="text-[#111114]">৳{deliveryFee}</span>
+                  )}
+                </span>
+              </div>
+              {appliedPromo && (
+                <div className="flex items-center justify-between text-emerald-600 font-semibold">
+                  <span>{t("Promo", "ডিসকাউন্ট")} ({appliedPromo.code})</span>
+                  <span className="tabular-nums">-৳{appliedPromo.discount.toLocaleString()}</span>
+                </div>
+              )}
+              <div className="pt-2 mt-1 border-t border-[#F1EEF9] flex items-baseline justify-between">
+                <span className="text-sm font-extrabold text-[#111114]">{t("Total Payable", "সর্বমোট প্রদেয়")}</span>
+                <span className="text-lg font-extrabold text-[#7C3AED] tabular-nums tracking-tight">
+                  {formatBdtAmount(cartTotal)}
+                </span>
+              </div>
+            </div>
+
+            {/* Primary Checkout Pill CTA */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsCartOpen(false);
+                setIsCheckoutOpen(true);
+              }}
+              className="w-full min-h-[48px] px-5 py-3 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-[#7C3AED]/25 transition-all flex items-center justify-between cursor-pointer"
+            >
+              <span>{t("Proceed to Checkout", "চেকআউট করুন")}</span>
+              <span className="inline-flex items-center gap-2 font-extrabold tabular-nums">
+                <span>{formatBdtAmount(cartTotal)}</span>
+                <span className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
                   <ArrowRight className="w-4 h-4" />
                 </span>
-              </button>
+              </span>
+            </button>
 
+            {/* Authentic Payment Brand Trust Strip */}
+            <div className="pt-0.5 space-y-1.5">
+              <PaymentTrustStrip compact />
+              <p className="text-[10px] text-center text-[#71717A] flex items-center justify-center gap-1">
+                <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                <span>{t("Direct Paymently Auto-Fill & Cash on Delivery", "ডাইরেক্ট পেমেন্টলি ও ক্যাশ অন ডেলিভারি সুবিধা")}</span>
+              </p>
             </div>
-          )}
-
-        </div>
-      </div>
+          </footer>
+        )}
+      </aside>
     </div>
   );
 }

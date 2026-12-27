@@ -339,6 +339,11 @@ export function ShopProvider({ children }) {
     }
   };
 
+  const removePromoCode = () => {
+    setAppliedPromo(null);
+    showToast('Promo code removed', 'info');
+  };
+
   // Record a verified/confirmed order into state & clear shopping cart
   const recordConfirmedOrder = (order) => {
     setOrders(prev => {
@@ -465,6 +470,7 @@ export function ShopProvider({ children }) {
         deliveryFee,
         appliedPromo,
         applyPromoCode,
+        removePromoCode,
         cartTotal,
         totalCartItems,
         favorites,

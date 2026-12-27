@@ -83,6 +83,18 @@
   scrollbar-width: none;
 }
 
+/* Prevent scroll chaining behind overlays & modal dialogs */
+dialog:modal,
+.azraq-overlay-surface {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop,
+.azraq-overlay-backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 /* ========================================================
    AZRAQ — Editorial Storefront Surface & Utility Tokens
    Inspired by modern soft-lavender & crisp white retail UI

@@ -718,9 +718,9 @@ export default function ProductDetailPage() {
                   type="button"
                   onClick={handleAddToCart}
                   disabled={!isAvailable}
-                  className="w-full sm:flex-1 py-3 px-5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 font-semibold text-xs sm:text-sm shadow-2xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full sm:flex-1 min-h-[46px] py-3 px-5 rounded-full bg-[#F6F4FE] hover:bg-[#EAE5FC] text-[#111114] border border-[#E4DDFC] font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <ShoppingBag className="w-4 h-4 text-[#185ADB]" />
+                  <ShoppingBag className="w-4 h-4 text-[#7C3AED]" />
                   <span>{t("Add to Bag", "ব্যাগে যোগ করুন")}</span>
                 </button>
 
@@ -729,7 +729,7 @@ export default function ProductDetailPage() {
                   type="button"
                   onClick={handleBuyNow}
                   disabled={!isAvailable}
-                  className="w-full sm:flex-1 py-3 px-5 rounded-lg bg-[#185ADB] hover:bg-[#1044A3] text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full sm:flex-1 min-h-[46px] py-3 px-5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#7C3AED]/25 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Zap className="w-4 h-4 fill-white" />
                   <span>{t("Buy Now", "সরাসরি কিনুন")}</span>
@@ -739,9 +739,9 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   onClick={() => toggleFavorite(product.id)}
-                  className={`w-11 h-11 rounded-lg border flex items-center justify-center transition-colors shrink-0 shadow-2xs ${isFav
+                  className={`w-11 h-11 rounded-full border flex items-center justify-center transition-colors shrink-0 ${isFav
                     ? 'bg-rose-50 text-rose-600 border-rose-200'
-                    : 'bg-white text-slate-500 border-slate-200 hover:text-slate-900 hover:border-slate-300'
+                    : 'bg-white text-[#52525B] border-[#ECE9F6] hover:text-[#111114] hover:border-[#D4CEEC]'
                     }`}
                   title={isFav ? t("Remove from Wishlist", "পছন্দ থেকে সরান") : t("Save to Wishlist", "পছন্দের তালিকায় রাখুন")}
                   aria-label="Toggle wishlist"
