@@ -186,16 +186,40 @@ function azraq_get_process_env_upper() {
 }
 
 /**
- * Read a single config key from process env, Apache REDIRECT_ vars, or .env files (case-insensitive).
+ * Detect obvious placeholder strings so they never shadow a real API key in another source.
+ */
+function azraq_is_placeholder_value($val) {
+    if (!is_string($val)) return true;
+    $v = trim($val);
+    if ($v === '') return true;
+    if (
+        stripos($v, 'your_live_paymently') !== false ||
+        stripos($v, 'your_paymently') !== false ||
+        stripos($v, 'replace_with') !== false ||
+        strpos($v, 'আপনার_') !== false
+    ) {
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Read a single config key from process env, runtime PHP config, or .env files (case-insensitive).
+ * Automatically skips placeholder values so a real key in .env is never shadowed.
  */
 function azraq_get_env_value($key, $default = '', &$sourceOut = null) {
     $keysToTry = is_array($key) ? $key : [$key];
+    $sawPlaceholder = false;
     $procEnv = azraq_get_process_env_upper();
 
     foreach ($keysToTry as $k) {
         $upper = strtoupper($k);
         foreach ([$upper, 'REDIRECT_' . $upper, 'REDIRECT_REDIRECT_' . $upper, 'VITE_' . $upper] as $candidateKey) {
             if (isset($procEnv[$candidateKey]) && $procEnv[$candidateKey] !== '') {
+                if (azraq_is_placeholder_value($procEnv[$candidateKey])) {
+                    $sawPlaceholder = true;
+                    continue;
+                }
                 $sourceOut = 'env_var';
                 return $procEnv[$candidateKey];
             }
@@ -222,6 +246,10 @@ function azraq_get_env_value($key, $default = '', &$sourceOut = null) {
         $upper = strtoupper($k);
         foreach ([$upper, 'VITE_' . $upper] as $candidateKey) {
             if (isset($runtimePhpVars[$candidateKey]) && $runtimePhpVars[$candidateKey] !== '') {
+                if (azraq_is_placeholder_value($runtimePhpVars[$candidateKey])) {
+                    $sawPlaceholder = true;
+                    continue;
+                }
                 $sourceOut = 'runtime_config';
                 return $runtimePhpVars[$candidateKey];
             }
@@ -233,13 +261,17 @@ function azraq_get_env_value($key, $default = '', &$sourceOut = null) {
         $upper = strtoupper($k);
         foreach ([$upper, 'VITE_' . $upper] as $candidateKey) {
             if (isset($loaded['vars'][$candidateKey]) && $loaded['vars'][$candidateKey] !== '') {
+                if (azraq_is_placeholder_value($loaded['vars'][$candidateKey])) {
+                    $sawPlaceholder = true;
+                    continue;
+                }
                 $sourceOut = 'dotenv';
                 return $loaded['vars'][$candidateKey];
             }
         }
     }
 
-    $sourceOut = 'none';
+    $sourceOut = $sawPlaceholder ? 'placeholder' : 'none';
     return $default;
 }
 
@@ -268,11 +300,6 @@ function azraq_load_paymently_config() {
         '',
         $keySource
     );
-    // Reject obvious placeholder strings
-    if (stripos($apiKey, 'your_live_paymently') !== false || stripos($apiKey, 'YOUR_PAYMENTLY') !== false) {
-        $apiKey = '';
-        $keySource = 'placeholder';
-    }
 
     $defaultPaymentUrl = azraq_get_env_value('PAYMENTLY_DEFAULT_PAYMENT_URL', 'https://azraq.paymently.io/paymentlink/default/BDT');
     $appBaseUrl = rtrim(azraq_get_env_value('APP_BASE_URL', 'https://azraq.azraqtrips.com'), '/');
