@@ -60,7 +60,7 @@ foreach ($items as $item) {
     $subtotal += ($unitPrice * $qty);
 }
 
-$deliveryFee = ($subtotal >= 3000) ? 0 : (($deliveryArea === 'outside') ? 130 : 70);
+$deliveryFee = ($subtotal >= 3000) ? 0 : (($deliveryArea === 'outside') ? 150 : 80);
 $discount = 0;
 if ($promoCode) {
     $cleanPromo = strtoupper(trim($promoCode));

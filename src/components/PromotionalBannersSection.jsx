@@ -1,123 +1,89 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useShop } from '../context/ShopContext';
-import ProductImage from './common/ProductImage';
+import { assetUrl } from '../utils/assetUrl';
 
 /**
- * AZRAQ Shop — Editorial Promotional Highlights
- * 
- * Features:
- * - Feature panels highlighting authentic catalog inventory.
- * - Panel 1: Curated Living & Home Diffusers (AZQ-0010)
- * - Panel 2: GaN Fast Charging & Power Tech (AZQ-0008)
- * - Strictly preserves image containment and real BDT pricing.
+ * AZRAQ Store — Editorial Split Promotional Banner (Fabrid Bottom Showcase)
+ *
+ * - Left (7 cols): Full-bleed studio smartwatch visual (/images/editorial/promo-watch.jpg)
+ * - Right (5 cols): Soft lavender-silk promo card (/images/editorial/promo-silk.jpg)
+ *   featuring "Limited Time Only / Save up to 40% on select lifestyle essentials."
  */
 export default function PromotionalBannersSection() {
   const navigate = useNavigate();
-  const { products, setActiveCategory, t } = useShop();
+  const { setActiveCategory, t } = useShop();
 
-  const aromaProduct = products.find(p => p.id === 'AZQ-0010');
-  const chargerProduct = products.find(p => p.id === 'AZQ-0008');
+  const handleExploreDeals = () => {
+    setActiveCategory('Home & Lifestyle');
+    const el = document.getElementById('all-products-catalog') || document.getElementById('popular-products');
+    el?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   return (
     <section className="w-full select-none">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-
-        {/* Banner 1: Curated Living & Atmosphere */}
-        <div className="rounded-2xl bg-white border border-slate-200/90 p-6 sm:p-7 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xs hover:shadow-sm transition-shadow">
-          <div className="flex-1 space-y-2">
-            <span className="text-xs font-semibold text-[#185ADB] uppercase tracking-wide block">
-              {t("Curated Living", "হোম ও লিভিং")}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Left Visual Showcase Card (7 cols) */}
+        <div
+          onClick={() => navigate('/collection/gadgets-it-accessories')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && navigate('/collection/gadgets-it-accessories')}
+          className="group lg:col-span-7 relative rounded-[26px] overflow-hidden bg-[#ECEEF2] min-h-[260px] sm:min-h-[340px] cursor-pointer"
+        >
+          <img
+            src={assetUrl('/images/editorial/promo-watch.jpg')}
+            alt={t('Authentic Smart Tech & Accessories', 'আসল স্মার্ট টেক ও গ্যাজেট')}
+            className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+            loading="lazy"
+          />
+          <div className="absolute top-5 left-5 z-10">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 backdrop-blur-md text-[11px] font-semibold text-[#111114] shadow-xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED]" />
+              {t('Authentic Tech · Verified QC', '১০০% আসল টেক গ্যাজেট')}
             </span>
-            <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-snug">
-              {t("Thoughtful Goods for Everyday Spaces", "দৈনন্দিন জীবনের প্রয়োজনীয় হোম অ্যাপ্লায়েন্স")}
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              {t(
-                "Aroma diffusers, kitchen tools, and home organizers — verified for durability and everyday utility.",
-                "যাচাইকৃত কিচেন ও হোম অ্যাপ্লায়েন্সেসের আসল কালেকশন।"
-              )}
-            </p>
-
-            <div className="pt-3 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveCategory('Home & Lifestyle');
-                  const el = document.getElementById('all-products') || document.getElementById('popular-products');
-                  el?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="px-5 py-2.5 rounded-lg bg-[#185ADB] hover:bg-[#1044A3] text-white text-xs font-semibold transition-colors flex items-center gap-1.5 active:scale-[0.98] cursor-pointer"
-              >
-                <span>{t("Explore Living", "কালেকশন দেখুন")}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-              {aromaProduct && (
-                <span className="text-xs font-mono font-bold text-slate-900 tabular-nums">
-                  ৳{(aromaProduct.price || 1500).toLocaleString()}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="card-image-wrapper w-36 h-36 sm:w-44 sm:h-44 bg-slate-50 border border-slate-100 rounded-xl p-3 flex items-center justify-center shrink-0 overflow-hidden">
-            <ProductImage
-              src={aromaProduct?.main_image || "https://easydrop.asia/products/image-1793781951949-366943491.jpeg"}
-              alt="Desktop Fireplace Flame Diffuser"
-              fit="contain"
-              aspectRatio="square"
-            />
           </div>
         </div>
 
-        {/* Banner 2: High-Density GaN Power Technology */}
-        <div className="rounded-2xl bg-white border border-slate-200/90 p-6 sm:p-7 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xs hover:shadow-sm transition-shadow">
-          <div className="flex-1 space-y-2">
-            <span className="text-xs font-semibold text-[#185ADB] uppercase tracking-wide block">
-              {t("Authentic Hardware", "আসল গ্যাজেটস")}
+        {/* Right Soft Lavender-Silk Offer Card (5 cols) */}
+        <div className="lg:col-span-5 relative rounded-[26px] overflow-hidden bg-[#F4F0FF] p-7 sm:p-9 lg:p-10 min-h-[260px] sm:min-h-[340px] flex flex-col justify-between">
+          <img
+            src={assetUrl('/images/editorial/promo-silk.jpg')}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover object-right-bottom pointer-events-none select-none"
+            loading="lazy"
+          />
+
+          <div className="relative z-10 space-y-3 max-w-xs">
+            <span className="inline-block text-xs font-semibold text-[#7C3AED]">
+              {t('Limited Time Only', 'সীমিত সময়ের অফার')}
             </span>
-            <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-snug">
-              {t("Certified Performance & Smart Power Gear", "সার্টিফাইড গ্যাজেটস ও আইটি সরঞ্জাম")}
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+            <h3 className="text-2xl sm:text-[30px] font-bold text-[#111114] tracking-[-0.035em] leading-[1.12]">
               {t(
-                "Direct import GaN chargers, audio gear, and peripherals with transparent retail specifications.",
-                "সরাসরি আমদানিকৃত গ্যাজেট ও চার্জিং সলিউশনের সেরা কালেকশন।"
+                'Save 40% on select lifestyle essentials.',
+                'বাছাইকৃত লাইফস্টাইল পণ্যে ৪০% পর্যন্ত ছাড়।'
+              )}
+            </h3>
+            <p className="text-xs text-zinc-600 leading-relaxed pt-1">
+              {t(
+                'Free nationwide delivery on orders over ৳3,000 · Use code AZRAQ10 for 10% off.',
+                '৳৩,০০০+ অর্ডারে সারাদেশে ফ্রি ডেলিভারি · AZRAQ10 কোডে ১০% ছাড়।'
               )}
             </p>
-
-            <div className="pt-3 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveCategory('Gadgets & IT Accessories');
-                  const el = document.getElementById('all-products') || document.getElementById('popular-products');
-                  el?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="px-5 py-2.5 rounded-lg bg-[#185ADB] hover:bg-[#1044A3] text-white text-xs font-semibold transition-colors flex items-center gap-1.5 active:scale-[0.98] cursor-pointer"
-              >
-                <span>{t("Explore Hardware", "গ্যাজেটস দেখুন")}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-              {chargerProduct && (
-                <span className="text-xs font-mono font-bold text-slate-900 tabular-nums">
-                  ৳{(chargerProduct.price || 1200).toLocaleString()}
-                </span>
-              )}
-            </div>
           </div>
 
-          <div className="card-image-wrapper w-36 h-36 sm:w-44 sm:h-44 bg-slate-50 border border-slate-100 rounded-xl p-3 flex items-center justify-center shrink-0 overflow-hidden">
-            <ProductImage
-              src={chargerProduct?.main_image || "https://easydrop.asia/products/image-1794224164356-135288231.jpeg"}
-              alt="Fast Charger"
-              fit="contain"
-              aspectRatio="square"
-            />
+          <div className="relative z-10 pt-6">
+            <button
+              type="button"
+              onClick={handleExploreDeals}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#111114] hover:bg-[#7C3AED] text-white text-xs font-semibold transition-colors cursor-pointer shadow-sm"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-white" />
+              <span>{t('Explore Deals', 'অফার দেখুন')}</span>
+            </button>
           </div>
         </div>
-
       </div>
     </section>
   );

@@ -142,7 +142,7 @@ export function ShopProvider({ children }) {
 
   // Favorites / Wishlist with validated resilient storage
   const [favorites, setFavorites] = useState(() => {
-    return getStoredItem('favorites', ['AZQ-001', 'AZQ-003', 'AZQ-021'], validateFavoritesList);
+    return getStoredItem('favorites', [], validateFavoritesList);
   });
 
   // Orders pipeline (persisted in client storage for offline order history convenience)

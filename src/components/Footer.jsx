@@ -1,226 +1,124 @@
 import React from 'react';
-import {
-  Phone,
-  Mail,
-  MapPin,
-  Globe,
-  ArrowRight,
-  Facebook,
-  Youtube,
-  Instagram,
-  QrCode
-} from 'lucide-react';
-import AzraqLogo, { AzraqBrandSymbol } from './AzraqLogo';
+import { Phone, Mail, MapPin, ArrowUpRight } from 'lucide-react';
+import AzraqLogo from './AzraqLogo';
 import { useShop } from '../context/ShopContext';
-import { useAuth } from '../context/AuthContext';
 
 /**
- * AZRAQ Shop — Clean Storefront Footer
- * 
- * 3-Panel Composition:
- * - Panel 1: Customer Invitation & WhatsApp Assistance Action.
- * - Panel 2: Direct Contact (email, phone, address, social links).
- * - Panel 3: Quick Connect, QR Code & Store Shortcuts (Track Order, Collections, Admin).
- * - Bottom Bar: Copyright and genuine store tagline.
+ * AZRAQ Store — Editorial Dark Footer
+ * Clean inverted white wordmark, real Paymently/COD badges, and direct store navigation.
  */
 export default function Footer() {
-  const { navigateTo, setIsTrackingOpen, setIsAdminOpen, t } = useShop();
+  const { navigateTo, setIsTrackingOpen, t } = useShop();
 
   return (
-    <footer id="footer-section" className="w-full pt-2 pb-8 select-none">
-      
-      {/* Outer Grounded Container */}
-      <div className="bg-slate-900 text-slate-300 rounded-3xl p-6 sm:p-8 md:p-10 border border-slate-800 shadow-md">
-
-        {/* 3-Panel Horizontal Arrangement */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 pb-8 border-b border-slate-800">
-
-          {/* PANEL 1: INVITATION & PRIMARY ACTION (lg:col-span-4) */}
-          <div className="lg:col-span-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 p-6 flex flex-col justify-between">
-            <div className="space-y-3">
-              <span className="text-xs font-semibold text-[#185ADB] uppercase tracking-wide block">
-                {t("Curated Storefront", "বাছাইকৃত স্টোরফ্রন্ট")}
-              </span>
-              <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight leading-snug">
-                {t("Elevate your everyday with AZRAQ", "দৈনন্দিন জীবনে আনুন প্রিমিয়াম ছোঁয়া")}
-              </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                {t(
-                  "Have a question about our verified catalog, bulk orders, or need shopping assistance? Our team is available on WhatsApp daily.",
-                  "আসল গ্যাজেটস ও লাইফস্টাইল পণ্য সম্পর্কে যেকোনো প্রশ্ন বা সহায়তার জন্য আমাদের সাথে নির্দ্বিধায় যোগাযোগ করুন।"
-                )}
-              </p>
-            </div>
-
-            <div className="pt-6">
+    <footer id="footer-section" className="w-full pt-4 pb-8 select-none">
+      <div className="bg-[#111114] text-zinc-300 rounded-[28px] p-7 sm:p-10 lg:p-12">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 pb-10 border-b border-white/10">
+          {/* Brand Column */}
+          <div className="md:col-span-5 space-y-4">
+            <AzraqLogo variant="light" size="md" showDescriptor />
+            <p className="text-xs sm:text-[13px] text-zinc-400 leading-relaxed max-w-sm">
+              {t(
+                'Curated everyday electronics, lifestyle gear, fashion, and home essentials delivered across 64 districts of Bangladesh.',
+                'বাংলাদেশের ৬৪ জেলায় বাছাইকৃত গ্যাজেট, ফ্যাশন, বিউটি ও লাইফস্টাইল পণ্যের বিশ্বস্ত অনলাইন স্টোর।'
+              )}
+            </p>
+            <div className="pt-1">
               <a
                 href="https://wa.me/8801851172032"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#185ADB] hover:bg-[#1044A3] text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold transition-colors"
               >
-                <span>{t("Get in Touch", "যোগাযোগ করুন")}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                <span>{t('WhatsApp Concierge', 'হোয়াটসঅ্যাপ সাপোর্ট')}</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
               </a>
             </div>
           </div>
 
-          {/* PANEL 2: DIRECT CONTACT INFORMATION (lg:col-span-4) */}
-          <div className="lg:col-span-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 p-6 flex flex-col justify-between">
-            <div>
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-3">
-                {t("Contact Details", "যোগাযোগ")}
-              </span>
-
-              <div id="footer-contact" className="space-y-3 text-xs text-slate-300">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-slate-700/80 text-[#185ADB] flex items-center justify-center shrink-0">
-                    <Mail className="w-4 h-4 text-white" />
-                  </div>
-                  <a href="mailto:support@azraqtrips.com" className="font-medium hover:text-white transition-colors truncate">
-                    support@azraqtrips.com
-                  </a>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-slate-700/80 text-[#185ADB] flex items-center justify-center shrink-0">
-                    <Phone className="w-4 h-4 text-white" />
-                  </div>
-                  <a href="tel:+8801851172032" className="font-medium hover:text-white transition-colors">
-                    +880 1851-172032
-                  </a>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-slate-700/80 text-[#185ADB] flex items-center justify-center shrink-0">
-                    <MapPin className="w-4 h-4 text-white" />
-                  </div>
-                  <span className="font-medium text-slate-400">Dhaka, Bangladesh</span>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-slate-700/80 text-[#185ADB] flex items-center justify-center shrink-0">
-                    <Globe className="w-4 h-4 text-white" />
-                  </div>
-                  <span className="font-medium text-slate-400">azraqshop.com</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Social Icons Strip */}
-            <div className="pt-4 mt-4 border-t border-slate-700/60 flex items-center gap-2">
-              <a
-                href="https://facebook.com"
-                target="_blank"
-                rel="noreferrer"
-                className="w-8 h-8 rounded-lg bg-slate-700/80 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors"
-                title="Facebook"
-              >
-                <Facebook className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href="https://youtube.com"
-                target="_blank"
-                rel="noreferrer"
-                className="w-8 h-8 rounded-lg bg-slate-700/80 hover:bg-slate-700 text-slate-300 hover:text-rose-400 flex items-center justify-center transition-colors"
-                title="YouTube"
-              >
-                <Youtube className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href="https://instagram.com"
-                target="_blank"
-                rel="noreferrer"
-                className="w-8 h-8 rounded-lg bg-slate-700/80 hover:bg-slate-700 text-slate-300 hover:text-pink-400 flex items-center justify-center transition-colors"
-                title="Instagram"
-              >
-                <Instagram className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href="https://wa.me/8801851172032"
-                target="_blank"
-                rel="noreferrer"
-                className="w-8 h-8 rounded-lg bg-slate-700/80 hover:bg-slate-700 text-slate-300 hover:text-emerald-400 flex items-center justify-center transition-colors"
-                title="WhatsApp"
-              >
-                <Phone className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          </div>
-
-          {/* PANEL 3: CONNECT & QR CODE (lg:col-span-4) */}
-          <div className="lg:col-span-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 p-6 flex flex-col justify-between">
-            <div>
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide block mb-1">
-                {t("Quick Chat", "সহজ অর্ডার")}
-              </span>
-              <p className="text-xs text-slate-400">
-                {t("Scan or click to chat with dedicated support.", "দ্রুত সহায়তা ও অর্ডারের জন্য স্ক্যান করুন।")}
-              </p>
-            </div>
-
-            {/* QR Card with Azraq Brand Seal */}
-            <div className="my-4 flex items-center justify-between gap-4 p-3.5 rounded-xl bg-slate-900 border border-slate-700/70">
-              <div className="flex flex-col">
-                <span className="text-xs font-bold text-white">AZRAQ Quick Chat</span>
-                <span className="text-[11px] text-slate-400 mt-0.5">+880 1851-172032</span>
-                <span className="text-[10px] text-emerald-400 font-medium mt-1.5 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  {t("Support Online", "অনলাইন")}
-                </span>
-              </div>
-
-              {/* QR Code Container */}
-              <div className="w-14 h-14 rounded-lg bg-white p-1 flex items-center justify-center relative shrink-0">
-                <QrCode className="w-full h-full text-slate-900" />
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <div className="w-4 h-4 rounded-full bg-white border border-slate-300 flex items-center justify-center">
-                    <AzraqBrandSymbol size="xs" className="w-2.5 h-2.5" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Fast Customer Care Shortcuts */}
-            <div className="pt-2 border-t border-slate-700/60 flex items-center justify-between text-xs font-medium text-slate-400">
+          {/* Shop & Care Links */}
+          <div className="md:col-span-3 space-y-3">
+            <h4 className="text-[11px] font-bold uppercase tracking-[0.16em] text-white">
+              {t('Explore Store', 'স্টোর নেভিগেশন')}
+            </h4>
+            <div className="flex flex-col items-start gap-2.5 text-xs text-zinc-400">
               <button
-                onClick={() => setIsTrackingOpen(true)}
-                className="hover:text-white transition-colors cursor-pointer"
-              >
-                {t("Track Order", "ট্র্যাক অর্ডার")}
-              </button>
-              <span className="text-slate-600">•</span>
-              <button
+                type="button"
                 onClick={() => navigateTo('collections')}
                 className="hover:text-white transition-colors cursor-pointer"
               >
-                {t("All Collections", "কালেকশন")}
+                {t('All 18 Collections', 'সকল ১৮টি কালেকশন')}
               </button>
-              <span className="text-slate-600">•</span>
               <button
-                onClick={() => setIsAdminOpen(true)}
+                type="button"
+                onClick={() => navigateTo('collection-detail', 'gadgets-it-accessories')}
                 className="hover:text-white transition-colors cursor-pointer"
               >
-                {t("Admin", "অ্যাডমিন")}
+                {t('Gadgets & Tech', 'গ্যাজেটস ও টেক')}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('collection-detail', 'home-lifestyle')}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                {t('Home & Lifestyle', 'হোম ও লাইফস্টাইল')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsTrackingOpen(true)}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                {t('Track Your Order', 'অর্ডার ট্র্যাক করুন')}
               </button>
             </div>
           </div>
 
+          {/* Contact & Verified Payment Methods */}
+          <div id="footer-contact" className="md:col-span-4 space-y-4">
+            <h4 className="text-[11px] font-bold uppercase tracking-[0.16em] text-white">
+              {t('Contact & Payments', 'যোগাযোগ ও পেমেন্ট')}
+            </h4>
+
+            <div className="space-y-2.5 text-xs text-zinc-400">
+              <a
+                href="tel:+8801851172032"
+                className="flex items-center gap-2.5 hover:text-white transition-colors"
+              >
+                <Phone className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                <span>+880 1851-172032</span>
+              </a>
+              <a
+                href="mailto:support@azraqtrips.com"
+                className="flex items-center gap-2.5 hover:text-white transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                <span>support@azraqtrips.com</span>
+              </a>
+              <div className="flex items-center gap-2.5">
+                <MapPin className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                <span>Dhaka, Bangladesh</span>
+              </div>
+            </div>
+
+            <div className="pt-2 flex flex-wrap items-center gap-1.5">
+              <span className="px-2 py-0.5 rounded-md bg-[#E2136E] text-white text-[10px] font-bold">bKash</span>
+              <span className="px-2 py-0.5 rounded-md bg-[#F7941D] text-white text-[10px] font-bold">Nagad</span>
+              <span className="px-2 py-0.5 rounded-md bg-[#8C3494] text-white text-[10px] font-bold">Rocket</span>
+              <span className="px-2 py-0.5 rounded-md bg-white/10 text-zinc-200 text-[10px] font-semibold">Visa / MC</span>
+              <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">
+                COD
+              </span>
+            </div>
+          </div>
         </div>
 
-        {/* BOTTOM SUB-BAR */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <div>
-            © 2026 AZRAQ. All rights reserved.
-          </div>
-
-          <div className="font-mono text-[11px] text-slate-400 font-medium">
-            Curated Everyday Goods • Bangladesh
-          </div>
+        {/* Bottom Copyright Bar */}
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
+          <span>© 2026 AZRAQ Store. All rights reserved.</span>
+          <span>{t('Free Nationwide Delivery on orders over ৳3,000', '৳৩,০০০+ অর্ডারে সারাদেশে ফ্রি ডেলিভারি')}</span>
         </div>
-
       </div>
-
     </footer>
   );
 }

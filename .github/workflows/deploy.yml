@@ -51,6 +51,7 @@ jobs:
           sed -i 's|src="/|src="/Azraq-Shop/|g' ./gh-pages-dist/index.html
           sed -i 's|"/assets/|"/Azraq-Shop/assets/|g' ./gh-pages-dist/index.html
           sed -i 's|"/branding/|"/Azraq-Shop/branding/|g' ./gh-pages-dist/index.html
+          sed -i 's|"/images/|"/Azraq-Shop/images/|g' ./gh-pages-dist/index.html
           sed -i 's|"/data/|"/Azraq-Shop/data/|g' ./gh-pages-dist/index.html
           cp ./gh-pages-dist/index.html ./gh-pages-dist/404.html
 

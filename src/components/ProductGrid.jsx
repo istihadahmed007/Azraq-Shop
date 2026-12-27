@@ -1,29 +1,55 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, ArrowUpDown, RefreshCw, X, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Search, ArrowUpDown, RefreshCw, X, Star } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import ProductCard from './common/ProductCard';
-import AzraqDeliveryTruck from './common/AzraqDeliveryTruck';
-import { generateProductSlug } from '../utils/productUtils';
 import { useNavigate } from 'react-router-dom';
+import { assetUrl } from '../utils/assetUrl';
+
+const HOT_PICK_TABS = [
+  {
+    key: 'home',
+    labelEn: 'Home & Lifestyle',
+    labelBn: 'হোম ও লাইফস্টাইল',
+    categories: ['Home & Lifestyle', 'Kitchen Appliances'],
+    slug: 'home-lifestyle',
+    ctaTitleEn: 'Explore 200+ more home picks',
+    ctaTitleBn: '২০০+ হোম ও কিচেন পণ্য দেখুন'
+  },
+  {
+    key: 'gadgets',
+    labelEn: 'Gadgets & Tech',
+    labelBn: 'গ্যাজেটস ও টেক',
+    categories: ['Gadgets & IT Accessories', 'Consumer Electronics'],
+    slug: 'gadgets-it-accessories',
+    ctaTitleEn: 'Explore 280+ more tech picks',
+    ctaTitleBn: '২৮০+ গ্যাজেট ও টেক পণ্য দেখুন'
+  },
+  {
+    key: 'clothing',
+    labelEn: 'Clothing',
+    labelBn: 'পোশাক ও ফ্যাশন',
+    categories: ['Men Clothing', 'Winter Collection', 'Drop Shoulder T-Shirt', 'Couple Combo'],
+    slug: 'men-clothing',
+    ctaTitleEn: 'Explore 100+ more style picks',
+    ctaTitleBn: '১০০+ ফ্যাশন ও পোশাক দেখুন'
+  }
+];
 
 /**
- * AZRAQ Shop — Popular Products Showcase & Full Catalog Engine
- * 
- * 1. Popular Products Section:
- *    - Desktop: 6 product cards in one row + 1 promotional delivery banner on the right.
- *    - Header: "Popular Products" with "View All ->" link.
- *    - Authentic product data from ShopContext, unique products, zero duplicates.
- *    - Edge-to-edge product cards with BDT pricing and prominent Buy Now button.
- *    - Reassuring delivery banner ("100% Free Nationwide Delivery on orders over ৳3,000").
- * 
- * 2. Full Catalog Directory:
- *    - Accessible via View All / search / active category filter.
- *    - Clean category tabs, search, sorting, and pagination.
+ * AZRAQ Store — "Hot picks for you" + Full 1,206-Product Catalog Engine
+ *
+ * 1. Editorial "Hot picks for you" Row (Exact Fabrid Reference Composition):
+ *    - Header with underline tabs ("Home & Lifestyle", "Gadgets & Tech", "Clothing").
+ *    - 4-column grid: 3 real AZRAQ products + 4th full-bleed dark editorial collection card.
+ *
+ * 2. Complete Authentic Catalog Directory:
+ *    - Displays all 1,206 products with category filtering, search, sorting,
+ *      in-stock filter, EasyDrop sync, and pagination — styled in matching Fabrid 4-col grid.
  */
 export default function ProductGrid() {
   const navigate = useNavigate();
   const {
-    products,
+    products = [],
     setSelectedProduct,
     addToCart,
     favorites,
@@ -36,6 +62,8 @@ export default function ProductGrid() {
     syncWithEasyDrop,
     t
   } = useShop();
+
+  const [hotTab, setHotTab] = useState('home');
 
   const [sortBy, setSortBy] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -69,11 +97,11 @@ export default function ProductGrid() {
         const raw = sessionStorage.getItem('azraq_storefront_grid_state');
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (typeof parsed.visibleCount === 'number' && parsed.visibleCount >= 35) return parsed.visibleCount;
+          if (typeof parsed.visibleCount === 'number' && parsed.visibleCount >= 24) return parsed.visibleCount;
         }
       } catch (e) {}
     }
-    return 35;
+    return 24;
   });
 
   const [isCatalogExpanded, setIsCatalogExpanded] = useState(() => {
@@ -89,61 +117,54 @@ export default function ProductGrid() {
     return false;
   });
 
-  // Persist browsing state across route transitions so Back button preserves exact catalog layout
   useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
-        sessionStorage.setItem('azraq_storefront_grid_state', JSON.stringify({
-          sortBy,
-          inStockOnly,
-          visibleCount,
-          isCatalogExpanded
-        }));
+        sessionStorage.setItem(
+          'azraq_storefront_grid_state',
+          JSON.stringify({ sortBy, inStockOnly, visibleCount, isCatalogExpanded })
+        );
       } catch (e) {}
     }
   }, [sortBy, inStockOnly, visibleCount, isCatalogExpanded]);
 
-  // Auto-expand catalog when user has searched or chosen a category
-  const shouldShowFullCatalog = isCatalogExpanded || searchQuery.trim().length > 0 || (activeCategory && activeCategory !== 'All');
+  const shouldShowFullCatalog =
+    isCatalogExpanded || searchQuery.trim().length > 0 || (activeCategory && activeCategory !== 'All');
 
-  // Curate 6 authentic, unique popular products from catalog
-  const popularProducts = useMemo(() => {
+  const activeTabConfig = HOT_PICK_TABS.find((tab) => tab.key === hotTab) || HOT_PICK_TABS[0];
+
+  // Curate 3 real in-stock products for the active "Hot picks for you" tab
+  const hotPickProducts = useMemo(() => {
     if (!products || products.length === 0) return [];
-
-    const preferredIds = [
-      'AZQ-0101', // Awei T61 TWS Earbuds
-      'AZQ-0008', // Awei PD91-US 30W GaN Mini Charger
-      'AZQ-0484', // Baseus Power Bank 20000mAh
-      'AZQ-0032', // Camera Protector for iPhone 16 Pro Max
-      'AZQ-0039', // 240W Fast Charging Cable
-      'AZQ-0043'  // R36S Retro Handheld Game Console
-    ];
-
+    const valid = products.filter(
+      (p) => p && p.main_image && Number(p.price) > 0 && p.stock !== 0 && p.status !== 'out_of_stock'
+    );
+    const matching = valid.filter((p) =>
+      activeTabConfig.categories.includes(p.category) ||
+      activeTabConfig.categories.includes(p.primary_collection_name)
+    );
     const selected = [];
-    const usedIds = new Set();
+    const used = new Set();
 
-    for (const id of preferredIds) {
-      const match = products.find(p => p.id === id && p.main_image);
-      if (match && !usedIds.has(match.id)) {
-        selected.push(match);
-        usedIds.add(match.id);
+    for (const p of matching) {
+      if (selected.length >= 3) break;
+      if (!used.has(p.id)) {
+        selected.push(p);
+        used.add(p.id);
       }
     }
-
-    if (selected.length < 6) {
-      for (const p of products) {
-        if (selected.length >= 6) break;
-        if (p.main_image && p.price > 0 && !usedIds.has(p.id)) {
-          selected.push(p);
-          usedIds.add(p.id);
-        }
+    // Fill remaining slots from general valid catalog if fast-boot has fewer than 3
+    for (const p of valid) {
+      if (selected.length >= 3) break;
+      if (!used.has(p.id)) {
+        selected.push(p);
+        used.add(p.id);
       }
     }
+    return selected;
+  }, [products, activeTabConfig]);
 
-    return selected.slice(0, 6);
-  }, [products]);
-
-  // Categories extracted from authentic database products
+  // All authentic categories from database
   const categories = useMemo(() => {
     if (!products || products.length === 0) return ['All'];
     const set = new Set();
@@ -153,7 +174,6 @@ export default function ProductGrid() {
     return ['All', ...Array.from(set).sort()];
   }, [products]);
 
-  // Filter and sort catalog products
   const filteredAndSortedProducts = useMemo(() => {
     if (!products) return [];
 
@@ -199,124 +219,173 @@ export default function ProductGrid() {
   const displayedProducts = filteredAndSortedProducts.slice(0, visibleCount);
 
   return (
-    <section id="popular-products" className="w-full select-none flex flex-col gap-5 sm:gap-6">
-
-      {/* 1. POPULAR PRODUCTS ROW (6 Cards + 1 Delivery Banner on Desktop) */}
-      <div className="w-full">
-        <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-200/80">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base sm:text-lg lg:text-xl font-bold text-slate-900 tracking-tight">
-              {t("Popular Products", "জনপ্রিয় পণ্যসমূহ")}
+    <section id="popular-products" className="w-full select-none flex flex-col gap-10">
+      {/* 1. HOT PICKS FOR YOU (Exact Fabrid 3 Products + 1 Editorial Collection Card) */}
+      <div className="w-full space-y-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl sm:text-[28px] font-bold tracking-[-0.03em] text-[#111114] leading-tight">
+              {t('Hot picks for you', 'আপনার জন্য সেরা পছন্দ')}
             </h2>
+            <p className="text-xs sm:text-[13px] text-zinc-500 mt-1">
+              {t('Loved by thousands of shoppers across Bangladesh', 'সারাদেশের হাজারো গ্রাহকের পছন্দের শীর্ষে')}
+            </p>
           </div>
 
-          <button
-            onClick={() => {
-              setIsCatalogExpanded(prev => !prev);
-              setTimeout(() => {
-                document.getElementById('all-products-catalog')?.scrollIntoView({ behavior: 'smooth' });
-              }, 100);
-            }}
-            className="text-xs font-semibold text-[#185ADB] hover:text-[#1044A3] flex items-center gap-1.5 transition-colors cursor-pointer group"
-          >
-            <span>{shouldShowFullCatalog ? t("Hide Full Catalog", "ক্যাটালগ সংক্ষেপ করুন") : t("View All", "সব দেখুন")}</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-          </button>
+          {/* Underline Category Switcher Tabs */}
+          <div className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar border-b border-zinc-100 md:border-b-0 pb-1 md:pb-0">
+            {HOT_PICK_TABS.map((tab) => {
+              const isActive = hotTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setHotTab(tab.key)}
+                  className={`relative pb-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    isActive ? 'text-[#7C3AED]' : 'text-zinc-600 hover:text-[#111114]'
+                  }`}
+                >
+                  {t(tab.labelEn, tab.labelBn)}
+                  {isActive && (
+                    <span className="absolute left-0 right-0 bottom-0 h-[2px] rounded-full bg-[#7C3AED]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* 7-Item Grid on Desktop: 6 Product Cards + 1 Delivery Banner */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-3.5 items-stretch">
-
-          {/* 6 PRODUCT CARDS */}
-          {popularProducts.map((p, idx) => (
-            <div key={p.id} className="h-full">
-              <ProductCard
-                product={p}
-                showCategory={false}
-                priority={idx < 4}
-              />
-            </div>
+        {/* 4-Column Fabrid Grid: 3 Live AZRAQ Product Cards + 1 Full-Bleed Editorial Collection Card */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+          {hotPickProducts.map((p, idx) => (
+            <ProductCard
+              key={p.id}
+              product={p}
+              showCategory={false}
+              priority={idx < 3}
+              alwaysShowCta={idx === 0}
+              isNewBadge={idx === 0}
+            />
           ))}
 
-          {/* 7. PROMOTIONAL DELIVERY BANNER (Solid Grounded Dark Navy) */}
-          <div
-            onClick={() => {
-              const el = document.getElementById('brand-value-ribbon');
-              el?.scrollIntoView({ behavior: 'smooth' });
-            }}
-            className="col-span-2 sm:col-span-1 lg:col-span-1 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between items-center text-center shadow-xs hover:shadow-md transition-shadow relative overflow-hidden group cursor-pointer"
-          >
-            <div className="flex flex-col items-center">
-              <div className="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[#185ADB] shadow-xs mb-2 group-hover:scale-105 transition-transform">
-                <ShieldCheck className="w-5 h-5 text-white" />
-              </div>
-              <span className="text-xs sm:text-[13px] font-bold text-white uppercase tracking-tight leading-tight">
-                {t("100% Free", "১০০% ফ্রি")}
-                <br />
-                {t("Nationwide", "দেশজুড়ে")}
-                <br />
-                {t("Delivery", "ডেলিভারি")}
-              </span>
-              <span className="text-[10px] font-semibold text-slate-300 mt-1.5 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
-                {t("Orders > ৳3,000", "৩০০০৳+ অর্ডারে")}
-              </span>
-            </div>
+          {/* 4th Card: Full-Bleed Dark Editorial Collection Promo Card */}
+          <div className="flex flex-col h-full">
+            <div
+              onClick={() => navigate(`/collection/${activeTabConfig.slug}`)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && navigate(`/collection/${activeTabConfig.slug}`)}
+              className="group relative w-full aspect-[4/4.35] rounded-[22px] overflow-hidden cursor-pointer bg-[#1F1B3A] shadow-sm hover:shadow-[0_16px_34px_-12px_rgba(17,17,20,0.28)] transition-all duration-300 flex flex-col justify-end p-5"
+            >
+              <img
+                src={assetUrl('/images/editorial/hotpicks-collection.jpg')}
+                alt={t(activeTabConfig.ctaTitleEn, activeTabConfig.ctaTitleBn)}
+                className="absolute inset-0 w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-[#111114]/90 via-[#111114]/35 to-transparent"
+              />
 
-            {/* Delivery Truck Graphic */}
-            <div className="w-full flex items-center justify-center pt-2 group-hover:scale-105 transition-transform duration-200">
-              <AzraqDeliveryTruck className="w-24 sm:w-28 h-16 sm:h-18" animated={true} />
+              <div className="relative z-10 space-y-2.5">
+                <h3 className="text-base sm:text-[17px] font-bold text-white leading-snug tracking-[-0.02em]">
+                  {t(activeTabConfig.ctaTitleEn, activeTabConfig.ctaTitleBn)}
+                </h3>
+
+                <div className="flex items-center gap-0.5 text-white/90" aria-hidden="true">
+                  {[0, 1, 2, 3, 4].map((s) => (
+                    <Star key={s} className="w-3 h-3 fill-current" />
+                  ))}
+                </div>
+
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsCatalogExpanded(true);
+                      setTimeout(() => {
+                        document.getElementById('all-products-catalog')?.scrollIntoView({ behavior: 'smooth' });
+                      }, 80);
+                    }}
+                    className="w-full py-2.5 px-4 rounded-full bg-white hover:bg-[#7C3AED] text-[#111114] hover:text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+                    <span>{t('View Collection', 'কালেকশন দেখুন')}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            {/* Spacer aligning height with adjacent cards' title + stars */}
+            <div className="hidden lg:block pt-3 px-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCatalogExpanded((prev) => !prev);
+                  setTimeout(() => {
+                    document.getElementById('all-products-catalog')?.scrollIntoView({ behavior: 'smooth' });
+                  }, 80);
+                }}
+                className="text-xs font-semibold text-zinc-500 hover:text-[#7C3AED] transition-colors cursor-pointer"
+              >
+                {shouldShowFullCatalog
+                  ? t('Hide full 1,200+ catalog ↑', 'সম্পূর্ণ ক্যাটালগ বন্ধ করুন ↑')
+                  : t('Browse all 1,200+ products →', 'সব ১২০০+ পণ্য একসাথে দেখুন →')}
+              </button>
             </div>
           </div>
-
         </div>
       </div>
 
-      {/* 2. FULL CATALOG DIRECTORY */}
+      {/* 2. COMPLETE AUTHENTIC CATALOG DIRECTORY (ALL 1,206 PRODUCTS PRESERVED) */}
       {shouldShowFullCatalog && (
-        <div id="all-products-catalog" className="border border-slate-200/90 bg-white rounded-2xl p-5 sm:p-7 shadow-xs flex flex-col gap-5 animate-in fade-in duration-150">
-
-          {/* Section Header */}
-          <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
-            <div>
-              <div className="flex items-center gap-3">
-                <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-                  {t("Browse All Products", "সকল পণ্য দেখুন")}
-                </h3>
-                <span className="text-xs font-mono font-medium text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-md tabular-nums">
-                  {filteredAndSortedProducts.length} {t("Items", "টি")}
-                </span>
-              </div>
+        <div
+          id="all-products-catalog"
+          className="rounded-[28px] bg-white border border-[#ECE9F6] p-5 sm:p-7 flex flex-col gap-6 shadow-[0_6px_28px_-10px_rgba(17,17,20,0.06)]"
+        >
+          {/* Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#F1EEF9]">
+            <div className="flex items-center gap-3">
+              <h3 className="text-lg sm:text-xl font-bold text-[#111114] tracking-[-0.02em]">
+                {t('Browse All Products', 'সকল পণ্য দেখুন')}
+              </h3>
+              <span className="text-xs font-semibold text-[#7C3AED] bg-[#F6F4FE] px-3 py-1 rounded-full tabular-nums">
+                {filteredAndSortedProducts.length} {t('Items', 'টি')}
+              </span>
             </div>
 
-            {/* EasyDrop API Sync Button */}
-            <button
-              onClick={syncWithEasyDrop}
-              disabled={syncStatus.isSyncing}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
-              title="Sync with EasyDrop API"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#185ADB] ${syncStatus.isSyncing ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">{syncStatus.isSyncing ? t('Syncing...', 'সিংকিং...') : t('Catalog Verified', 'ক্যাটালগ ভেরিফাইড')}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={syncWithEasyDrop}
+                disabled={syncStatus.isSyncing}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#111114] bg-[#F6F4FE] hover:bg-[#EDE9FE] transition-colors cursor-pointer"
+                title="Sync with EasyDrop API"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-[#7C3AED] ${syncStatus.isSyncing ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">
+                  {syncStatus.isSyncing ? t('Syncing...', 'সিংকিং...') : t('Catalog Verified', 'ক্যাটালগ ভেরিফাইড')}
+                </span>
+              </button>
+            </div>
           </div>
 
-          {/* Category Tabs & Filter Toolbar */}
-          <div className="flex flex-col gap-3.5">
-
-            {/* Category Tabs Strip */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          {/* Category Pills & Filter Row */}
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
               {categories.map((cat) => {
                 const isActive = activeCategory === cat;
                 const displayName = cat === 'All' ? t('All Products', 'সকল পণ্য') : cat;
-
                 return (
                   <button
                     key={cat}
+                    type="button"
                     onClick={() => setActiveCategory(cat)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${isActive
-                      ? 'bg-[#185ADB] text-white'
-                      : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
-                      }`}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#7C3AED] text-white'
+                        : 'bg-[#F6F4FE] hover:bg-[#EDE9FE] text-[#27272A]'
+                    }`}
                   >
                     {displayName}
                   </button>
@@ -324,131 +393,118 @@ export default function ProductGrid() {
               })}
             </div>
 
-            {/* Filter Controls Row: Search + Sort + In-stock */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
-
-              {/* Search input */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-[#F1EEF9]">
+              {/* Filter Search */}
               <div className="relative flex-1 sm:max-w-xs">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder={t("Filter within catalog...", "পণ্য ফিল্টার করুন...")}
+                  placeholder={t('Filter within catalog...', 'পণ্য ফিল্টার করুন...')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-8 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-[#185ADB] focus:ring-1 focus:ring-[#185ADB]"
+                  className="w-full pl-9 pr-8 py-2 rounded-full bg-[#F6F4FE] border border-transparent focus:border-[#7C3AED] focus:bg-white text-xs text-[#111114] focus:outline-none"
                 />
                 {searchQuery && (
                   <button
+                    type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
 
-              {/* Sort Options */}
+              {/* Sort & In-Stock */}
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs text-slate-500 flex items-center gap-1 font-medium">
+                <span className="text-xs text-zinc-500 flex items-center gap-1 font-medium mr-1">
                   <ArrowUpDown className="w-3 h-3" />
-                  <span className="hidden md:inline">{t("Sort:", "বাছাই:")}</span>
+                  <span className="hidden md:inline">{t('Sort:', 'বাছাই:')}</span>
                 </span>
 
-                <button
-                  onClick={() => setSortBy('featured')}
-                  className={`px-2.5 py-1.5 rounded-lg font-medium text-xs transition-colors cursor-pointer ${sortBy === 'featured'
-                    ? 'bg-[#185ADB] text-white'
-                    : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
+                {[
+                  { key: 'featured', en: 'Featured', bn: 'সেরা' },
+                  { key: 'price-low', en: 'Price: Low', bn: 'দাম: কম' },
+                  { key: 'price-high', en: 'Price: High', bn: 'দাম: বেশি' }
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setSortBy(opt.key)}
+                    className={`px-3 py-1.5 rounded-full font-semibold text-xs transition-colors cursor-pointer ${
+                      sortBy === opt.key
+                        ? 'bg-[#111114] text-white'
+                        : 'bg-[#F6F4FE] hover:bg-[#EDE9FE] text-zinc-700'
                     }`}
-                >
-                  {t("Featured", "সেরা")}
-                </button>
+                  >
+                    {t(opt.en, opt.bn)}
+                  </button>
+                ))}
 
-                <button
-                  onClick={() => setSortBy('price-low')}
-                  className={`px-2.5 py-1.5 rounded-lg font-medium text-xs transition-colors cursor-pointer ${sortBy === 'price-low'
-                    ? 'bg-[#185ADB] text-white'
-                    : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
-                    }`}
-                >
-                  {t("Price: Low to High", "দাম: কম")}
-                </button>
-
-                <button
-                  onClick={() => setSortBy('price-high')}
-                  className={`px-2.5 py-1.5 rounded-lg font-medium text-xs transition-colors cursor-pointer ${sortBy === 'price-high'
-                    ? 'bg-[#185ADB] text-white'
-                    : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
-                    }`}
-                >
-                  {t("Price: High to Low", "দাম: বেশি")}
-                </button>
-
-                {/* In-Stock Toggle */}
-                <label className="flex items-center gap-1.5 ml-1 cursor-pointer font-medium text-slate-700 select-none px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition-colors text-xs">
+                <label className="flex items-center gap-1.5 ml-1 cursor-pointer font-medium text-zinc-700 select-none px-3 py-1.5 rounded-full hover:bg-[#F6F4FE] transition-colors text-xs">
                   <input
                     type="checkbox"
                     checked={inStockOnly}
                     onChange={(e) => setInStockOnly(e.target.checked)}
-                    className="w-3.5 h-3.5 text-[#185ADB] rounded border-slate-300 focus:ring-0"
+                    className="w-3.5 h-3.5 accent-[#7C3AED] rounded"
                   />
-                  <span>{t("In Stock Only", "স্টকে আছে")}</span>
+                  <span>{t('In Stock', 'স্টকে আছে')}</span>
                 </label>
               </div>
-
             </div>
-
           </div>
 
-          {/* 5-Columns Grid on Desktop for Full Catalog */}
+          {/* 4-Column Fabrid Full Catalog Grid */}
           {displayedProducts.length === 0 ? (
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-10 text-center text-slate-500">
-              <p className="text-sm font-medium">{t("No products found matching your filter.", "কোন পণ্য পাওয়া যায়নি।")}</p>
+            <div className="bg-[#F6F4FE] rounded-2xl p-10 text-center text-zinc-500">
+              <p className="text-sm font-medium">{t('No products found matching your filter.', 'কোন পণ্য পাওয়া যায়নি।')}</p>
               <button
+                type="button"
                 onClick={() => {
                   setActiveCategory('All');
                   setSearchQuery('');
                   setInStockOnly(false);
                 }}
-                className="mt-3 px-4 py-2 rounded-lg bg-[#185ADB] hover:bg-[#1044A3] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="mt-3 px-5 py-2 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
-                {t("Reset Filters", "ফিল্টার রিসেট করুন")}
+                {t('Reset Filters', 'ফিল্টার রিসেট করুন')}
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4 items-stretch">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 items-stretch">
               {displayedProducts.map((product, idx) => (
-                <div key={product.id} className="h-full">
-                  <ProductCard
-                    product={product}
-                    isFav={favorites.includes(product.id)}
-                    onToggleFavorite={toggleFavorite}
-                    onSelectProduct={setSelectedProduct}
-                    onAddToCart={addToCart}
-                    compact={false}
-                    showCategory={true}
-                    priority={idx < 5}
-                  />
-                </div>
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  isFav={favorites.includes(product.id)}
+                  onToggleFavorite={toggleFavorite}
+                  onSelectProduct={setSelectedProduct}
+                  onAddToCart={addToCart}
+                  showCategory
+                  priority={idx < 4}
+                />
               ))}
             </div>
           )}
 
-          {/* Load More Pagination Button */}
+          {/* Pagination */}
           {visibleCount < filteredAndSortedProducts.length && (
-            <div className="flex justify-center mt-3 pt-4 border-t border-slate-100">
+            <div className="flex justify-center pt-4 border-t border-[#F1EEF9]">
               <button
-                onClick={() => setVisibleCount(prev => prev + 25)}
-                className="px-6 py-2.5 bg-[#185ADB] hover:bg-[#1044A3] text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors active:scale-[0.98] shadow-xs cursor-pointer"
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 24)}
+                className="px-7 py-3 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs sm:text-sm font-semibold transition-colors active:scale-[0.98] shadow-sm cursor-pointer inline-flex items-center gap-2"
               >
-                {t("Load More Products", "আরও পণ্য দেখুন")} ({filteredAndSortedProducts.length - visibleCount} {t("remaining", "বাকি")})
+                <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                <span>
+                  {t('Load More Products', 'আরও পণ্য দেখুন')} ({filteredAndSortedProducts.length - visibleCount}{' '}
+                  {t('remaining', 'বাকি')})
+                </span>
               </button>
             </div>
           )}
-
         </div>
       )}
-
     </section>
   );
 }

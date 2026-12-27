@@ -180,43 +180,46 @@ function StorefrontContent() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-transparent text-slate-900 selection:bg-[#185ADB]/20 selection:text-slate-900 font-sans relative overflow-x-hidden">
+    <div className="min-h-screen bg-white text-[#111114] selection:bg-[#7C3AED]/15 selection:text-[#111114] font-sans relative overflow-x-hidden">
       <ScrollRestorationManager />
       <RouteSynchronizer />
 
-      {/* Main Container (Spacious ~1600px desktop layout matching reference proportions) */}
-      <div className="max-w-[1620px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-4 flex flex-col gap-4 sm:gap-5 relative">
+      {/* Main Editorial Container (Balanced 1360px desktop proportion matching reference) */}
+      <div className="max-w-[1360px] w-full mx-auto px-3 sm:px-5 lg:px-7 py-3 sm:py-4 flex flex-col relative">
 
-        {/* Top Header (Premium Two-Row Translucent Glass Header) */}
+        {/* Top Header (Integrated Cutout Notch on Home, Sleek Single-Row on Subpages) */}
         <Header
           onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
         />
 
         {/* Primary Route-Based View Container */}
-        <main className="transition-all duration-150 flex flex-col gap-4 sm:gap-5 w-full min-w-0 max-w-full">
+        <main className="transition-all duration-150 flex flex-col gap-12 sm:gap-14 lg:gap-16 w-full min-w-0 max-w-full pb-8">
           <RouteErrorBoundary>
             <Routes>
-              {/* 1. Home Page Route: Exact Reference First-Screen Composition */}
+              {/* 1. Home Page Route: Exact Fabrid Reference Editorial Flow */}
               <Route
                 path="/"
                 element={
                   <>
-                    {/* Section B: Main Hero Section (Three-part composition with 3D pedestal & stacked cards) */}
+                    {/* Section 1: Rounded Atmospheric Hero with Notched Cutout Card */}
                     <HeroSection />
 
-                    {/* Section C: Horizontal Shop by Category Rail */}
+                    {/* Section 2: Featured Categories (4 Tall Studio Cards + More Strip) */}
                     <BrowseByCategoriesSection />
 
-                    {/* Section D: Popular Products Section (6 cards + delivery promo & full catalog) */}
+                    {/* Section 3: Hot Picks for You (3 Products + 1 Editorial Card + Full Catalog) */}
                     <ProductGrid />
 
-                    {/* Section: Featured Collection Carousel (Screenshot-2: Gadgets & IT Accessories) */}
+                    {/* Section 4: Asymmetric Editorial Split Promo Banner */}
+                    <PromotionalBannersSection />
+
+                    {/* Section 5: Curated Gadgets & IT Accessories Carousel */}
                     <TrendingRightNowSection />
 
                     {/* Browsing History (Active only when history exists) */}
                     <RecentlyViewedSection />
 
-                    {/* Section E: Bottom Trust Ribbon (Compact horizontal glass strip) */}
+                    {/* Section 6: Bottom Customer Assurance Strip */}
                     <BrandValuePanel />
                   </>
                 }

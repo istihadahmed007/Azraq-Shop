@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import ProductImage from './common/ProductImage';
 import { generateProductSlug } from '../utils/productUtils';
+import { assetUrl } from '../utils/assetUrl';
 
 function isAvailableProduct(product) {
   return Boolean(
@@ -18,228 +18,200 @@ function isAvailableProduct(product) {
   );
 }
 
-function ProductTile({ product, featured = false, placement = '', onSelect, t }) {
-  if (!product) return null;
-
+/**
+ * Smooth concave fillet connector for bottom-right notched mini product card
+ */
+function BottomRightScoop({ className = '' }) {
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(product)}
-      aria-label={'View ' + product.name}
-      title={product.name}
-      className={[
-        'group relative flex h-full min-h-0 w-full flex-col items-center justify-between border border-[#DFE8F4] bg-white p-3 text-left transition-colors duration-200 hover:border-[#185ADB]/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#185ADB]',
-        featured ? 'sm:p-5' : 'sm:p-3.5',
-        placement
-      ].join(' ')}
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={`pointer-events-none select-none ${className}`}
     >
-      <div className="flex min-h-0 w-full flex-1 items-center justify-center py-1">
-        <div className={featured ? 'w-full max-w-[270px]' : 'w-full max-w-[130px]'}>
-          <ProductImage
-            src={product.main_image}
-            alt={product.name}
-            fit="contain"
-            aspectRatio="square"
-            priority={featured}
-            containerClassName="!rounded-none !border-0 !bg-transparent !backdrop-blur-none"
-            className="!rounded-none object-contain"
-          />
-        </div>
-      </div>
-
-      <div className="w-full border-t border-slate-100 pt-2.5">
-        {featured && (
-          <span className="mb-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-[#185ADB] sm:text-[10px]">
-            {t('Featured product', 'বিশেষ পণ্য')}
-          </span>
-        )}
-        <span
-          className={[
-            'block w-full font-semibold leading-snug text-slate-800 group-hover:text-[#185ADB]',
-            featured ? 'line-clamp-2 text-xs sm:text-sm' : 'line-clamp-1 text-[10px] sm:text-[11px]'
-          ].join(' ')}
-        >
-          {product.name}
-        </span>
-        <span className={featured ? 'mt-1.5 block text-sm font-extrabold tabular-nums text-[#185ADB] sm:text-base' : 'mt-1 block text-xs font-bold tabular-nums text-[#185ADB]'}>
-          ৳{Number(product.price || 0).toLocaleString('en-US')}
-        </span>
-      </div>
-    </button>
+      <path d="M24 24H0C13.255 24 24 13.255 24 0V24Z" fill="#FFFFFF" />
+    </svg>
   );
 }
 
+/**
+ * AZRAQ Store — Editorial Hero Banner (Fabrid Reference Architecture)
+ *
+ * Features:
+ * - Seamless rounded-[28px] showcase canvas docking cleanly beneath the top-left Header notch.
+ * - Studio editorial hero visual (/images/editorial/hero-banner.jpg).
+ * - Giant crisp white "azraq® Store" architectural wordmark anchored at bottom-left.
+ * - Dynamic live catalog stat ("1,200+ Verified products") on the right.
+ * - Signature bottom-right white-notched mini product card powered by real AZRAQ catalog inventory
+ *   with instant Buy / Product Page action in BDT (৳).
+ */
 export default function HeroSection() {
   const navigate = useNavigate();
-  const { products = [], t } = useShop();
+  const { products = [], syncStatus, addToCart, setIsCartOpen, t } = useShop();
 
-  // Curate five distinct, in-stock products from the real catalogue.
-  // Preferred IDs are selected first; category/name fallbacks keep the hero
-  // populated during fast boot and before full catalogue hydration completes.
-  const heroProducts = useMemo(() => {
+  // Select a real flagship in-stock product for the signature bottom-right cutout card
+  const spotlightProduct = useMemo(() => {
     const available = Array.isArray(products) ? products.filter(isAvailableProduct) : [];
-    const usedIds = new Set();
-
-    const pick = (preferredIds, category, namePattern) => {
-      let selected = preferredIds
-        .map(id => available.find(product => String(product.id) === id))
-        .find(product => product && !usedIds.has(String(product.id)));
-
-      if (!selected) {
-        selected = available.find(product =>
-          !usedIds.has(String(product.id)) &&
-          (!category || product.category === category) &&
-          (!namePattern || namePattern.test(product.name || ''))
-        );
-      }
-
-      if (!selected) {
-        selected = available.find(product =>
-          !usedIds.has(String(product.id)) &&
-          (!category || product.category === category)
-        );
-      }
-
-      if (!selected) {
-        selected = available.find(product => !usedIds.has(String(product.id)));
-      }
-
-      if (selected) usedIds.add(String(selected.id));
-      return selected || null;
-    };
-
-    return {
-      featured: pick(
-        ['AZQ-0378', 'AZQ-0035', 'AZQ-0009'],
-        'Gadgets & IT Accessories',
-        /headphone|earphone|audio/i
-      ),
-      beauty: pick(
-        ['AZQ-0247', 'AZQ-0225', 'AZQ-0210', 'AZQ-0031'],
-        'Health & Beauty',
-        /serum|sunscreen|retinol|hair gel|beauty/i
-      ),
-      accessory: pick(
-        ['AZQ-1126', 'AZQ-0001', 'AZQ-0006', 'AZQ-0008'],
-        'Gadgets & IT Accessories',
-        /power bank|charger|adapter|charging/i
-      ),
-      kitchen: pick(
-        ['AZQ-0127', 'AZQ-0018', 'AZQ-0314'],
-        'Kitchen Appliances',
-        /cooker|chopper|kitchen/i
-      ),
-      lifestyle: pick(
-        ['AZQ-0012'],
-        'Home & Lifestyle',
-        /mug|home|lifestyle/i
-      )
-    };
+    const preferredIds = ['AZQ-0006', 'AZQ-0484', 'AZQ-0101', 'AZQ-0001', 'AZQ-0008'];
+    for (const id of preferredIds) {
+      const hit = available.find((p) => String(p.id) === id);
+      if (hit) return hit;
+    }
+    return available[0] || null;
   }, [products]);
 
-  const openProduct = (product) => {
-    if (!product) return;
-    navigate('/product/' + generateProductSlug(product), { state: { product } });
+  const totalCatalogCount = syncStatus?.totalUniqueProducts || products.length || 1206;
+
+  const handleOpenSpotlight = () => {
+    if (!spotlightProduct) return;
+    navigate('/product/' + generateProductSlug(spotlightProduct), {
+      state: { product: spotlightProduct }
+    });
   };
 
-  const scrollToSection = (sectionId) => {
-    const section = document.getElementById(sectionId);
-    if (section) {
-      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
-      navigate('/collections');
-    }
+  const handleQuickBuySpotlight = (e) => {
+    e.stopPropagation();
+    if (!spotlightProduct) return;
+    addToCart(spotlightProduct, spotlightProduct.variants?.[0] || 'Standard', 1);
+    setIsCartOpen(true);
   };
+
+  // Concise friendly display title for the mini spotlight card
+  const spotlightShortName = useMemo(() => {
+    if (!spotlightProduct?.name) return t('Featured Everyday Tech', 'বিশেষ গ্যাজেট');
+    const clean = spotlightProduct.name.split('–')[0].split('—')[0].trim();
+    return clean.length > 34 ? clean.slice(0, 34).trim() + '…' : clean;
+  }, [spotlightProduct, t]);
 
   return (
     <section
-      aria-label="AZRAQ premium ecommerce hero"
-      className="relative w-full overflow-hidden border border-[#DFE8F4] bg-white"
+      aria-label="AZRAQ Store Hero"
+      className="relative w-full lg:-mt-[62px] select-none"
     >
-      <div className="grid min-h-0 grid-cols-1 lg:grid-cols-[0.94fr_1.06fr]">
-        {/* Brand message */}
-        <div className="relative z-10 flex flex-col justify-center px-6 py-10 sm:px-10 sm:py-14 lg:px-12 lg:py-16 xl:px-16">
-          <div className="mb-7">
-            <div className="text-sm font-black tracking-[0.24em] text-[#185ADB] sm:text-base">
-              AZRAQ
-            </div>
-            <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.19em] text-slate-400">
-              {t('Everyday essentials, thoughtfully selected', 'প্রতিদিনের প্রয়োজন, যত্নে নির্বাচিত')}
-            </div>
-          </div>
+      {/* Main Rounded Showcase Container */}
+      <div className="relative w-full rounded-[26px] sm:rounded-[30px] overflow-hidden bg-[#ECEAFD] min-h-[420px] sm:min-h-[500px] lg:min-h-[560px] flex flex-col justify-end">
+        {/* Background Editorial Studio Photograph */}
+        <img
+          src={assetUrl('/images/editorial/hero-banner.jpg')}
+          alt="AZRAQ Store Curated Everyday Tech & Lifestyle"
+          className="absolute inset-0 w-full h-full object-cover object-center"
+          loading="eager"
+          fetchPriority="high"
+        />
 
-          <h1 className="max-w-[610px] text-[2.45rem] font-extrabold leading-[1.08] tracking-[-0.045em] text-[#12233F] sm:text-5xl xl:text-[3.65rem]">
-            {t('Everything You Need, All in One Place.', 'আপনার প্রয়োজনীয় সবকিছু, একই জায়গায়।')}
+        {/* Subtle Atmospheric Contrast Scrim (preserves luminous top, gives crisp contrast for white display title) */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#241E5E]/55 via-[#3B3385]/12 to-transparent pointer-events-none"
+        />
+
+        {/* Right-Middle Live Catalog Metric (Matching "70+ Trusted brands" placement) */}
+        <div className="hidden sm:flex flex-col items-end text-right absolute right-6 lg:right-8 bottom-[236px] lg:bottom-[252px] z-10">
+          <span className="text-3xl lg:text-4xl font-extrabold tracking-[-0.04em] text-[#111114] leading-none tabular-nums">
+            {totalCatalogCount >= 1000 ? '1,200+' : `${totalCatalogCount}+`}
+          </span>
+          <span className="text-[11px] font-semibold text-[#27272A]/85 mt-1">
+            {t('Verified products', 'যাচাইকৃত আসল পণ্য')}
+          </span>
+        </div>
+
+        {/* Bottom-Left Giant White Display Wordmark ("azraq. Store") */}
+        <div className="relative z-10 px-6 sm:px-9 lg:px-12 pb-7 sm:pb-9 lg:pb-11 pt-40 sm:pt-52 max-w-[78%] sm:max-w-[72%]">
+          <h1 className="flex flex-wrap items-baseline gap-x-3 sm:gap-x-4 leading-none">
+            <span className="inline-flex items-baseline text-[62px] sm:text-[98px] lg:text-[134px] xl:text-[148px] font-extrabold tracking-[-0.055em] text-white leading-[0.88] drop-shadow-[0_6px_28px_rgba(30,27,75,0.22)]">
+              <span>azraq</span>
+              <span className="inline-block w-3 h-3 sm:w-4 sm:h-4 lg:w-5 lg:h-5 rounded-full bg-[#1463E3] ring-2 ring-white/80 ml-1" aria-hidden="true" />
+            </span>
+            <span className="text-2xl sm:text-4xl lg:text-[42px] font-medium tracking-[-0.03em] text-white/95 drop-shadow-[0_4px_16px_rgba(30,27,75,0.2)]">
+              {t('Store', 'স্টোর')}
+            </span>
           </h1>
-
-          <p className="mt-5 max-w-[500px] text-sm leading-7 text-slate-600 sm:mt-6 sm:text-base sm:leading-8">
-            {t(
-              'Discover quality gadgets, beauty essentials, home products and everyday lifestyle accessories.',
-              'মানসম্মত গ্যাজেট, বিউটি এসেনশিয়াল, হোম প্রোডাক্ট এবং প্রতিদিনের লাইফস্টাইল অ্যাক্সেসরিজ খুঁজে নিন।'
-            )}
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center gap-3 sm:mt-9">
-            <button
-              type="button"
-              onClick={() => scrollToSection('popular-products')}
-              className="inline-flex min-h-12 items-center justify-center gap-2 border border-[#185ADB] bg-[#185ADB] px-6 py-3 text-sm font-bold text-white transition-colors hover:border-[#1044A3] hover:bg-[#1044A3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#185ADB]"
-            >
-              {t('Shop Now', 'এখনই কিনুন')}
-              <ArrowRight className="h-4 w-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => scrollToSection('shop-by-category')}
-              className="inline-flex min-h-12 items-center justify-center gap-2 border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-[#19304F] transition-colors hover:border-[#185ADB] hover:text-[#185ADB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#185ADB]"
-            >
-              {t('Explore Categories', 'ক্যাটাগরি দেখুন')}
-            </button>
-          </div>
         </div>
 
-        {/* Real catalogue product collage: one featured product and four companions */}
-        <div className="relative overflow-hidden bg-[#F1F6FD] px-4 py-5 sm:px-7 sm:py-7 lg:px-8 lg:py-8">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 hidden w-px bg-[#DCE7F5] lg:block"
-          />
-          <div className="relative mx-auto grid min-h-[570px] w-full max-w-[720px] grid-cols-2 grid-rows-3 gap-3 sm:min-h-[450px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)_minmax(0,1fr)] sm:grid-rows-2 sm:gap-3.5">
-            <ProductTile
-              product={heroProducts.featured}
-              featured
-              t={t}
-              onSelect={openProduct}
-              placement="col-span-2 row-start-1 sm:col-span-1 sm:col-start-2 sm:row-span-2 sm:row-start-1"
-            />
-            <ProductTile
-              product={heroProducts.beauty}
-              t={t}
-              onSelect={openProduct}
-              placement="col-start-1 row-start-2 sm:col-start-1 sm:row-start-1"
-            />
-            <ProductTile
-              product={heroProducts.accessory}
-              t={t}
-              onSelect={openProduct}
-              placement="col-start-2 row-start-2 sm:col-start-1 sm:row-start-2"
-            />
-            <ProductTile
-              product={heroProducts.kitchen}
-              t={t}
-              onSelect={openProduct}
-              placement="col-start-1 row-start-3 sm:col-start-3 sm:row-start-1"
-            />
-            <ProductTile
-              product={heroProducts.lifestyle}
-              t={t}
-              onSelect={openProduct}
-              placement="col-start-2 row-start-3 sm:col-start-3 sm:row-start-2"
-            />
+        {/* Signature Bottom-Right White-Notched Cutout Mini Product Card */}
+        {spotlightProduct && (
+          <div className="hidden sm:block absolute right-0 bottom-0 z-20 bg-white rounded-tl-[26px] pt-3 pl-3">
+            {/* Concave white corner connectors */}
+            <BottomRightScoop className="absolute bottom-0 -left-[24px]" />
+            <BottomRightScoop className="absolute -top-[24px] right-0" />
+
+            <div
+              onClick={handleOpenSpotlight}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleOpenSpotlight()}
+              className="group w-[156px] lg:w-[172px] rounded-[20px] bg-gradient-to-b from-[#A5A6FA] via-[#7A71F3] to-[#5741D9] p-3 text-center text-white shadow-[0_12px_28px_-8px_rgba(87,65,217,0.45)] cursor-pointer transition-transform duration-200 hover:-translate-y-0.5 flex flex-col items-center justify-between gap-2.5"
+              title={spotlightProduct.name}
+            >
+              {/* Clean Spotlight Product Image */}
+              <div className="w-[84px] h-[84px] lg:w-[92px] lg:h-[92px] rounded-2xl bg-white/95 p-1.5 shadow-sm overflow-hidden flex items-center justify-center shrink-0">
+                <ProductImage
+                  src={spotlightProduct.main_image}
+                  alt={spotlightProduct.name}
+                  fit="contain"
+                  aspectRatio="square"
+                  priority
+                  containerClassName="!border-0 !bg-transparent w-full h-full"
+                  className="group-hover:scale-105 transition-transform duration-300"
+                />
+              </div>
+
+              {/* Concise Product Label */}
+              <div className="text-[11px] font-semibold leading-tight text-white/95 line-clamp-2 min-h-[28px] px-0.5">
+                {spotlightShortName}
+              </div>
+
+              {/* Crisp White Pill CTA ("• Buy ৳...") */}
+              <button
+                type="button"
+                onClick={handleQuickBuySpotlight}
+                className="w-full py-1.5 px-3 rounded-full bg-white hover:bg-[#111114] text-[#111114] hover:text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer tabular-nums"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+                <span>
+                  {t('Buy', 'কিনুন')} ৳{Number(spotlightProduct.price || 0).toLocaleString('en-US')}
+                </span>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
+
+      {/* Mobile Compact Spotlight Bar (sm:hidden) so mobile users also see the featured deal cleanly */}
+      {spotlightProduct && (
+        <div
+          onClick={handleOpenSpotlight}
+          className="sm:hidden mt-3 rounded-2xl bg-gradient-to-r from-[#7A71F3] to-[#5741D9] p-3.5 text-white flex items-center justify-between gap-3 cursor-pointer shadow-sm"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-12 h-12 rounded-xl bg-white p-1 shrink-0 overflow-hidden">
+              <ProductImage
+                src={spotlightProduct.main_image}
+                alt={spotlightProduct.name}
+                fit="contain"
+                aspectRatio="square"
+                containerClassName="!border-0 !bg-transparent w-full h-full"
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] uppercase tracking-wider text-white/80 font-semibold">
+                {t('Featured Pick', 'বিশেষ পণ্য')}
+              </div>
+              <div className="text-xs font-bold truncate">{spotlightShortName}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleQuickBuySpotlight}
+            className="shrink-0 px-3.5 py-2 rounded-full bg-white text-[#111114] text-[11px] font-bold inline-flex items-center gap-1.5 tabular-nums"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED]" />
+            <span>৳{Number(spotlightProduct.price || 0).toLocaleString('en-US')}</span>
+          </button>
+        </div>
+      )}
     </section>
   );
 }

@@ -3,35 +3,39 @@
 @tailwind utilities;
 
 :root {
-  --azraq-bg: #F8FAFC;
+  --azraq-bg: #FFFFFF;
   --azraq-surface: #FFFFFF;
-  --azraq-ice: #F1F5F9;
-  --azraq-cyan: #0284C7;
-  --azraq-deep: #0F172A;
-  --azraq-secondary: #475569;
-  --azraq-border: #E2E8F0;
-  --azraq-border-glass: #E2E8F0;
-  --azraq-card-bg: #FFFFFF;
-  --azraq-primary-blue: #185ADB;
-  --azraq-blue: #185ADB;
-  --azraq-blue-hover: #1044A3;
-  --azraq-azure: #185ADB;
+  --azraq-tint: #F6F4FE;
+  --azraq-tint-hover: #EFEBFB;
+  --azraq-ice: #F5F3FF;
+  --azraq-cyan: #7C3AED;
+  --azraq-deep: #111114;
+  --azraq-secondary: #52525B;
+  --azraq-border: #ECE9F6;
+  --azraq-border-glass: #ECE9F6;
+  --azraq-card-bg: #F6F4FE;
+  --azraq-primary-blue: #7C3AED;
+  --azraq-blue: #7C3AED;
+  --azraq-blue-hover: #6D28D9;
+  --azraq-azure: #7C3AED;
+  --azraq-violet: #7C3AED;
+  --azraq-violet-hover: #6D28D9;
   --azraq-lime: #059669;
-  --azraq-muted: #64748B;
+  --azraq-muted: #71717A;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
-    background-color: #F8FAFC;
-    color: #0F172A;
+    background-color: #FFFFFF;
+    color: #111114;
   }
 
   body {
-    background-color: #F8FAFC;
-    color: #0F172A;
-    font-family: 'Manrope', 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #FFFFFF;
+    color: #111114;
+    font-family: 'Plus Jakarta Sans', 'Manrope', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
     min-height: 100vh;
     overflow-x: hidden;
   }
@@ -39,13 +43,13 @@
   /* Bengali Typography enhancements */
   [lang="bn"],
   .font-bengali {
-    font-family: 'Hind Siliguri', 'Manrope', -apple-system, sans-serif;
+    font-family: 'Hind Siliguri', 'Plus Jakarta Sans', 'Manrope', -apple-system, sans-serif;
     line-height: 1.5;
   }
 
-  /* Consistent, high-contrast focus rings for accessibility */
+  /* High-contrast accessible focus ring */
   :focus-visible {
-    outline: 2px solid #185ADB;
+    outline: 2px solid #7C3AED;
     outline-offset: 2px;
   }
 }
@@ -57,19 +61,19 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #F1F5F9;
+  background: #FAF9FF;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #DDD6FE;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #A78BFA;
 }
 
-/* Hide scrollbar for category bars and carousels */
+/* Hide scrollbar for horizontal rails and carousels */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -80,128 +84,121 @@
 }
 
 /* ========================================================
-   AZRAQ — Grounded Editorial Surface & Utility Tokens
-   Clean white and neutral surfaces, quiet borders, 
-   crisp typography, zero violet/cyan glows
+   AZRAQ — Editorial Storefront Surface & Utility Tokens
+   Inspired by modern soft-lavender & crisp white retail UI
    ======================================================== */
 
-/* Clean Large Panel */
 .glass-panel,
 .editorial-panel {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 20px;
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
+  border: 1px solid #ECE9F6;
+  border-radius: 24px;
+  box-shadow: 0 2px 12px rgba(17, 17, 20, 0.03);
 }
 
-/* Clean Product & Editorial Card */
 .glass-card,
 .glass-product,
 .editorial-card {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 16px;
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  background: #F6F4FE;
+  border: 1px solid transparent;
+  border-radius: 22px;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   overflow: hidden;
 }
 
 .glass-card:hover,
 .glass-product:hover,
 .editorial-card:hover {
-  background: #FFFFFF;
-  border-color: #CBD5E1;
-  box-shadow: 0 6px 16px -2px rgba(15, 23, 42, 0.08);
+  border-color: #DDD6FE;
+  box-shadow: 0 12px 28px -10px rgba(109, 40, 217, 0.14);
 }
 
-/* Header Container */
 .glass-header {
   background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid #E2E8F0;
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid #F1EEF9;
 }
 
 /* Secondary Button */
 .glass-button,
 .editorial-btn-secondary,
 .btn-secondary-glass {
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  color: #0F172A;
-  font-weight: 500;
+  background: #F6F4FE;
+  border: 1px solid #ECE9F6;
+  border-radius: 9999px;
+  color: #111114;
+  font-weight: 600;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .glass-button:hover,
 .editorial-btn-secondary:hover,
 .btn-secondary-glass:hover {
-  background: #F1F5F9;
-  border-color: #CBD5E1;
-  color: #0F172A;
+  background: #EDE9FE;
+  border-color: #DDD6FE;
+  color: #111114;
 }
 
-/* Primary Action Button (Solid Cerulean Blue) */
+/* Primary Action Button (Signature Electric Violet Pill) */
 .glass-button-primary,
 .editorial-btn-primary,
 .btn-primary-icy {
-  background: #185ADB;
-  border: 1px solid #185ADB;
-  border-radius: 8px;
+  background: #7C3AED;
+  border: 1px solid #7C3AED;
+  border-radius: 9999px;
   color: #FFFFFF;
   font-weight: 600;
-  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  box-shadow: 0 4px 14px -2px rgba(124, 58, 237, 0.35);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
 .glass-button-primary:hover,
 .editorial-btn-primary:hover,
 .btn-primary-icy:hover {
-  background: #1044A3;
-  border-color: #1044A3;
+  background: #6D28D9;
+  border-color: #6D28D9;
 }
 
 /* Dark Button */
 .editorial-btn-dark {
-  background: #0F172A;
-  border: 1px solid #0F172A;
-  border-radius: 8px;
+  background: #111114;
+  border: 1px solid #111114;
+  border-radius: 9999px;
   color: #FFFFFF;
-  font-weight: 500;
+  font-weight: 600;
   transition: background-color 0.15s ease;
 }
 
 .editorial-btn-dark:hover {
-  background: #1E293B;
-  border-color: #1E293B;
+  background: #27272A;
+  border-color: #27272A;
 }
 
 /* Clean Input */
 .glass-input,
 .editorial-input {
   background: #FFFFFF;
-  border: 1px solid #CBD5E1;
-  border-radius: 8px;
-  color: #0F172A;
+  border: 1px solid #E4E4E7;
+  border-radius: 12px;
+  color: #111114;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .glass-input:focus,
 .editorial-input:focus {
   outline: none;
-  border-color: #185ADB;
-  box-shadow: 0 0 0 1px #185ADB;
+  border-color: #7C3AED;
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.14);
 }
 
 /* Clean Modal Dialog */
 .glass-modal,
 .editorial-modal {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 20px;
-  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+  border: 1px solid #ECE9F6;
+  border-radius: 24px;
+  box-shadow: 0 24px 48px -12px rgba(17, 17, 20, 0.16);
 }
 
 /* Card Image Wrapper */
@@ -212,9 +209,8 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-radius: 12px;
-  background: #F8FAFC;
-  border: 1px solid #F1F5F9;
+  border-radius: 16px;
+  background: #F6F4FE;
 }
 
 .card-image-wrapper img {
@@ -223,6 +219,17 @@
   object-fit: contain;
   object-position: center;
   display: block;
+}
+
+/* Pill dot indicator matching the reference CTA buttons */
+.fabrid-dot::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background-color: currentColor;
+  flex-shrink: 0;
 }
 
 /* Reduced motion preference */

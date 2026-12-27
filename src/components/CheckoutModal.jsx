@@ -529,7 +529,7 @@ export default function CheckoutModal() {
           checkoutId: paymentSession.checkout_id,
           invoiceId: paymentSession.invoice_id,
           cancelToken: paymentSession.cancel_token,
-          customerPhone: customer.phone
+          customerPhone: phone
         });
       }
     } catch (e) { }

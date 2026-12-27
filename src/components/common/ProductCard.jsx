@@ -1,18 +1,18 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Heart, ShoppingBag } from 'lucide-react';
+import { Heart, Star } from 'lucide-react';
 import ProductImage from './ProductImage';
 import { useShop } from '../../context/ShopContext';
 import { generateProductSlug } from '../../utils/productUtils';
 
 /**
- * AZRAQ Shop — Clean Product Card
- * - Edge-to-edge square product imagery with clean rounded framing.
- * - Clear, tidy 2-line clamped title in deep slate ink (#0F172A).
- * - Real BDT price with tabular figures (e.g. ৳2,800).
- * - Solid, high-contrast "Buy Now" action in authentic AZRAQ blue (#185ADB).
- * - Clean circular wishlist button.
- * - Restrained, neutral card elevation on hover (no glowing purple shadows).
+ * AZRAQ Store — Editorial Product Card (Fabrid Design Language)
+ *
+ * - Soft pale-lavender (#F6F4FE) rounded-[22px] showcase tile.
+ * - Top-left warm orange "New" / discount pill badge.
+ * - Top-right crisp BDT price + subtle wishlist heart button.
+ * - Floating white pill "• Buy ৳..." action inside bottom of tile.
+ * - Clean product title + warm amber 5-star rating directly below tile on crisp white canvas.
  */
 export default function ProductCard({
   product,
@@ -23,7 +23,8 @@ export default function ProductCard({
   showCategory = false,
   priority = false,
   compact = false,
-  indexLabel = null,
+  alwaysShowCta = false,
+  isNewBadge = false,
   className = ''
 }) {
   const navigate = useNavigate();
@@ -34,13 +35,12 @@ export default function ProductCard({
   const isFav = isFavorite || isFavProp || (favorites && favorites.includes(product.id));
   const isAvailable = product.stock !== 0 && product.status !== 'out_of_stock';
 
-  // Authentic discount calculation
   const originalPrice = product.original_price || product.compare_at_price;
-  const discountPercent = originalPrice && originalPrice > product.price
-    ? Math.round(((originalPrice - product.price) / originalPrice) * 100)
-    : null;
+  const discountPercent =
+    originalPrice && originalPrice > product.price
+      ? Math.round(((originalPrice - product.price) / originalPrice) * 100)
+      : null;
 
-  // Format product name cleanly
   const displayName = product.name || '';
   const shortName = displayName.includes('—') ? displayName.split('—')[1].trim() : displayName;
   const categoryLabel = product.category || product.collection || '';
@@ -77,115 +77,124 @@ export default function ProductCard({
   };
 
   return (
-    <div
+    <article
       onClick={handleNavigateToProduct}
-      className={`group relative flex flex-col justify-between h-full bg-white border border-slate-200/90 hover:border-slate-300 rounded-2xl shadow-xs hover:shadow-md transition-shadow duration-200 select-none cursor-pointer overflow-hidden p-3 ${className}`}
+      className={`group flex flex-col h-full select-none cursor-pointer ${className}`}
     >
-      {/* 1. Full-cover product photograph with nested radius */}
-      <div className="relative w-full aspect-square rounded-xl overflow-hidden mb-3 bg-slate-50 border border-slate-100">
-
-        {/* Index or Discount Badge */}
-        <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 pointer-events-none">
-          {indexLabel && (
-            <span className="px-2 py-0.5 rounded-md bg-slate-900/90 text-white text-[10px] font-mono font-medium tracking-wider shadow-xs">
-              {indexLabel}
-            </span>
-          )}
-          {discountPercent && discountPercent > 0 ? (
-            <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-mono font-bold tracking-tight shadow-xs">
-              -{discountPercent}%
-            </span>
-          ) : null}
-        </div>
-
-        {/* Floating Wishlist Button */}
-        <button
-          type="button"
-          onClick={handleToggleFav}
-          className={`absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-colors bg-white/95 hover:bg-white border border-slate-200/80 shadow-xs focus-visible:ring-2 focus-visible:ring-[#185ADB] ${
-            isFav ? 'text-rose-600' : 'text-slate-400 hover:text-slate-800'
-          }`}
-          title={isFav ? t("Remove from Wishlist", "পছন্দ থেকে সরান") : t("Save to Wishlist", "পছন্দে রাখুন")}
-          aria-label={`Wishlist ${product.name}`}
-        >
-          <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-600 stroke-rose-600' : ''}`} />
-        </button>
-
-        {/* Product Photograph: Edge-to-edge cover */}
-        <div className="w-full h-full">
-          <ProductImage
-            src={product.main_image}
-            alt={product.name || 'Product'}
-            fit="cover"
-            aspectRatio="square"
-            priority={priority}
-            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
-            containerClassName="w-full h-full rounded-xl"
-          />
-        </div>
-      </div>
-
-      {/* 2. Product Metadata & Tidy Line-Clamped Title */}
-      <div className="flex flex-col justify-between flex-grow px-0.5">
-        <div>
-          {/* Category Pill Tag (if requested) */}
-          {showCategory && categoryLabel && (
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-[10px] font-medium text-slate-600 truncate max-w-full">
-                {categoryLabel}
+      {/* 1. Soft Lavender Rounded Studio Card Surface */}
+      <div className="relative w-full aspect-[4/4.35] rounded-[22px] bg-[#F6F4FE] border border-transparent group-hover:border-[#DDD6FE] group-hover:shadow-[0_14px_30px_-12px_rgba(124,58,237,0.16)] transition-all duration-200 overflow-hidden p-3.5 sm:p-4 flex flex-col justify-between">
+        {/* Top Row: Left Badge ("New" or "-XX%") & Right Price + Wishlist */}
+        <div className="relative z-10 flex items-start justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            {isNewBadge ? (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[10px] font-bold tracking-wide shadow-2xs">
+                {t('New', 'নতুন')}
               </span>
-            </div>
-          )}
-
-          {/* Product Title: Authentic name with tidy 2-line clamping */}
-          <h3
-            className={`font-semibold text-slate-900 group-hover:text-[#185ADB] line-clamp-2 min-h-[2.4rem] transition-colors leading-snug ${
-              compact ? 'text-[12px]' : 'text-xs sm:text-[13px]'
-            }`}
-            title={product.name}
-          >
-            {shortName}
-          </h3>
-        </div>
-
-        {/* 3. Real BDT Price & Prominent Solid Buy Now Button */}
-        <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-col gap-2.5">
-          {/* Price & Stock status */}
-          <div className="flex items-baseline justify-between gap-1">
-            <div className="flex items-baseline gap-1.5 flex-wrap">
-              <span className={`font-bold text-slate-900 tabular-nums ${compact ? 'text-[13px]' : 'text-sm sm:text-base'}`}>
-                ৳{(product.price || 0).toLocaleString()}
+            ) : discountPercent && discountPercent > 0 ? (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[10px] font-bold tabular-nums shadow-2xs">
+                -{discountPercent}%
               </span>
-              {originalPrice && originalPrice > product.price && (
-                <span className="text-[11px] text-slate-400 line-through font-mono tabular-nums">
-                  ৳{originalPrice.toLocaleString()}
-                </span>
-              )}
-            </div>
-
-            <span className={`text-[11px] font-medium ${isAvailable ? 'text-emerald-700' : 'text-slate-400'}`}>
-              {isAvailable ? t("In Stock", "স্টকে আছে") : t("Out of Stock", "স্টক নেই")}
-            </span>
+            ) : (
+              <span />
+            )}
           </div>
 
-          {/* Solid "Buy Now" button */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs sm:text-[13px] font-bold text-[#111114] tabular-nums bg-white/85 backdrop-blur-xs px-2 py-0.5 rounded-full">
+              ৳{Number(product.price || 0).toLocaleString('en-US')}
+            </span>
+
+            <button
+              type="button"
+              onClick={handleToggleFav}
+              className={`w-7 h-7 rounded-full flex items-center justify-center transition-all bg-white/90 hover:bg-white shadow-2xs cursor-pointer ${
+                isFav
+                  ? 'text-rose-600 opacity-100'
+                  : 'text-zinc-400 hover:text-[#111114] opacity-90 sm:opacity-0 sm:group-hover:opacity-100'
+              }`}
+              title={isFav ? t('Remove from Wishlist', 'পছন্দ থেকে সরান') : t('Save to Wishlist', 'পছন্দে রাখুন')}
+              aria-label={`Wishlist ${product.name}`}
+            >
+              <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-rose-600 stroke-rose-600' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        {/* Center Framed Product Image */}
+        <div className="flex-1 min-h-0 flex items-center justify-center py-2 px-1">
+          <div className="w-full h-full max-w-[190px] max-h-[190px] rounded-2xl bg-white/80 p-2 flex items-center justify-center overflow-hidden shadow-[0_2px_10px_rgba(17,17,20,0.03)]">
+            <ProductImage
+              src={product.main_image}
+              alt={product.name || 'Product'}
+              fit="contain"
+              aspectRatio="square"
+              priority={priority}
+              className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+              containerClassName="w-full h-full !border-0 !bg-transparent"
+            />
+          </div>
+        </div>
+
+        {/* Bottom Floating White Pill CTA ("• Buy ৳...") */}
+        <div
+          className={`relative z-10 flex justify-center pt-1 transition-all duration-200 ${
+            alwaysShowCta
+              ? 'opacity-100 translate-y-0'
+              : 'opacity-100 sm:opacity-0 sm:translate-y-1.5 sm:group-hover:opacity-100 sm:group-hover:translate-y-0'
+          }`}
+        >
           <button
             type="button"
             onClick={handleBuyNow}
             disabled={!isAvailable}
-            className={`w-full py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-colors text-xs font-semibold shadow-xs active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#185ADB] focus-visible:ring-offset-1 ${
+            className={`w-full max-w-[175px] py-2 px-4 rounded-full text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_4px_14px_rgba(17,17,20,0.08)] transition-colors active:scale-[0.98] ${
               isAvailable
-                ? 'bg-[#185ADB] hover:bg-[#1044A3] text-white cursor-pointer'
-                : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                ? 'bg-white hover:bg-[#7C3AED] text-[#111114] hover:text-white cursor-pointer'
+                : 'bg-zinc-200 text-zinc-400 cursor-not-allowed'
             }`}
-            title={t("Buy Now", "এখনই কিনুন")}
-            aria-label={`Buy ${product.name} now`}
+            aria-label={`Buy ${product.name}`}
           >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>{t("Buy Now", "এখনই কিনুন")}</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+            <span className="tabular-nums">
+              {isAvailable
+                ? `${t('Buy', 'কিনুন')} ৳${Number(product.price || 0).toLocaleString('en-US')}`
+                : t('Out of Stock', 'স্টক নেই')}
+            </span>
           </button>
         </div>
       </div>
-    </div>
+
+      {/* 2. Outside Metadata Directly Below Card (Title + Amber 5-Star Rating) */}
+      <div className="pt-3 px-1 flex flex-col gap-1">
+        {showCategory && categoryLabel && (
+          <span className="text-[10px] font-semibold text-[#7C3AED] uppercase tracking-wider truncate">
+            {categoryLabel}
+          </span>
+        )}
+
+        <h3
+          className={`font-semibold text-[#111114] group-hover:text-[#7C3AED] transition-colors line-clamp-1 leading-snug ${
+            compact ? 'text-xs' : 'text-[13px] sm:text-sm'
+          }`}
+          title={product.name}
+        >
+          {shortName}
+        </h3>
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-0.5 text-[#F59E0B]" aria-label="Rated 5 out of 5">
+            {[0, 1, 2, 3, 4].map((star) => (
+              <Star key={star} className="w-3 h-3 fill-current" />
+            ))}
+          </div>
+
+          {originalPrice && originalPrice > product.price && (
+            <span className="text-[11px] text-zinc-400 line-through tabular-nums">
+              ৳{Number(originalPrice).toLocaleString('en-US')}
+            </span>
+          )}
+        </div>
+      </div>
+    </article>
   );
 }
