@@ -227,8 +227,8 @@ export default function ProductDetailPage() {
   // 1. Dynamic SEO & Metadata (Separated responsibility: depends only on product)
   useEffect(() => {
     if (product) {
-      const pageTitle = `${product.name} — AZRAQ Shop`;
-      document.title = pageTitle;
+      const pageTitle = `${product.name} — AZRAQ`;
+      document.title = 'AZRAQ';
 
       // Update or create meta tags for OpenGraph
       const setMeta = (property, content) => {

@@ -97,7 +97,7 @@ export default function CollectionDetailPage() {
   // Dynamic SEO Page Title & Browsing State Persistence (Route-level scroll restoration handled centrally)
   useEffect(() => {
     if (activeCollection) {
-      document.title = `${activeCollection.name} — AZRAQ Collections`;
+      document.title = 'AZRAQ';
     }
     if (typeof window !== 'undefined' && slug) {
       try {
