@@ -1,0 +1,91 @@
+name: Automated Supplier Catalog Sync
+
+on:
+  schedule:
+    # Runs automatically every 6 hours (00:00, 06:00, 12:00, 18:00 UTC)
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Sync mode (full removes missing items; delta updates & removes explicit out-of-stock only)'
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - delta
+      allow_large_drop:
+        description: 'Override 35% catalog drop safety guard (only if intentionally pruning >35% of products)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catalog-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check supplier feed configuration
+        id: config
+        env:
+          CATALOG_FEED_URL: ${{ secrets.CATALOG_FEED_URL }}
+        run: |
+          if [ -z "$CATALOG_FEED_URL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "⚠️ CATALOG_FEED_URL GitHub secret is not set yet. Skipping automated sync cleanly."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: steps.config.outputs.configured == 'true'
+        run: npm ci
+
+      - name: Sync catalog from supplier feed
+        if: steps.config.outputs.configured == 'true'
+        env:
+          CATALOG_FEED_URL: ${{ secrets.CATALOG_FEED_URL }}
+          CATALOG_FEED_API_KEY: ${{ secrets.CATALOG_FEED_API_KEY }}
+          CATALOG_FEED_AUTH_HEADER: ${{ secrets.CATALOG_FEED_AUTH_HEADER }}
+          CATALOG_SYNC_MODE: ${{ github.event.inputs.mode || 'full' }}
+          CATALOG_ALLOW_LARGE_DROP: ${{ github.event.inputs.allow_large_drop || 'false' }}
+        run: npm run sync:catalog
+
+      - name: Build and verify catalog integrity tests
+        if: steps.config.outputs.configured == 'true'
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID || '335688416251-7cqlcbjbjstcc0jccafp73ukndemtlan.apps.googleusercontent.com' }}
+        run: |
+          npm run build
+          npm test
+          rm -f public/data/products/azq-*.json dist/data/products/azq-*.json
+
+      - name: Commit & push updated catalog to trigger Hostinger deploy
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "✅ No catalog changes detected. Storefront is already up to date."
+            exit 0
+          fi
+          git config user.name "azraq-catalog-bot"
+          git config user.email "bot@azraqtrips.com"
+          git add -A
+          git commit -m "chore(catalog): automated supplier sync (new items & out-of-stock cleanup)"
+          git push origin main

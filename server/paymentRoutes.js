@@ -12,7 +12,10 @@ import {
 } from './paymentlyService.js';
 import { getAllTransactions, getAllOrders, processRefund, updateOrderFulfillmentStatus } from './db.js';
 import orderTrackingHandler from '../api/orders/track.js';
+import fs from 'fs';
+import path from 'path';
 import { verifyAdminAuth } from './adminAuth.js';
+import { computeCatalogSync, writeCatalogFiles } from './catalogSyncEngine.js';
 
 export async function handlePaymentRoutes(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost:3000'}`);
@@ -120,6 +123,73 @@ export async function handlePaymentRoutes(req, res) {
           error: isDbOrStorage
             ? 'Our checkout system is temporarily unavailable due to scheduled database maintenance. Your cart items are safe. Please try again shortly or contact our store concierge.'
             : (err.message.includes('required') ? err.message : 'An unexpected error occurred while preparing your order. Please try again in a few moments.')
+        }));
+      }
+    });
+    return true;
+  }
+
+  // 3a-2. POST /api/admin/catalog-sync - Authenticated Automated Supplier Catalog Sync
+  if (pathname === '/api/admin/catalog-sync' && method === 'POST') {
+    const auth = verifyAdminAuth(req);
+    if (!auth.authenticated) {
+      res.statusCode = auth.statusCode || 401;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ success: false, code: 'UNAUTHORIZED_ADMIN', error: auth.error }));
+      return true;
+    }
+
+    const MAX_BYTES = 10 * 1024 * 1024;
+    let body = '';
+    let exceeded = false;
+    req.on('data', chunk => {
+      if (exceeded) return;
+      body += chunk;
+      if (Buffer.byteLength(body, 'utf8') > MAX_BYTES) {
+        exceeded = true;
+      }
+    });
+    req.on('end', () => {
+      res.setHeader('Content-Type', 'application/json');
+      if (exceeded) {
+        res.statusCode = 413;
+        res.end(JSON.stringify({ success: false, code: 'PAYLOAD_TOO_LARGE', error: 'Sync payload exceeds 10 MB limit.' }));
+        return;
+      }
+      try {
+        const payload = JSON.parse(body || '{}');
+        if (!Array.isArray(payload.products)) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ success: false, code: 'INVALID_PAYLOAD', error: 'JSON body must include a products array.' }));
+          return;
+        }
+        const rootDir = process.cwd();
+        const centralRaw = JSON.parse(fs.readFileSync(path.join(rootDir, 'src', 'data', 'central_products.json'), 'utf8'));
+        const colsRaw = JSON.parse(fs.readFileSync(path.join(rootDir, 'src', 'data', 'collections.json'), 'utf8'));
+        const syncResult = computeCatalogSync({
+          existingProducts: centralRaw.products || [],
+          existingCollections: colsRaw.collections || [],
+          incomingProducts: payload.products,
+          mode: payload.mode === 'full' ? 'full' : 'delta',
+          allowLargeDrop: Boolean(payload.allow_large_drop),
+          sourceUrl: payload.source_url || 'admin-api-sync',
+        });
+        if (!payload.dry_run) {
+          writeCatalogFiles(rootDir, syncResult);
+        }
+        res.end(JSON.stringify({
+          success: true,
+          dry_run: Boolean(payload.dry_run),
+          mode: payload.mode === 'full' ? 'full' : 'delta',
+          synced_at: syncResult.report.generated_at,
+          metrics: syncResult.report.metrics,
+        }));
+      } catch (err) {
+        res.statusCode = err.code === 'CATALOG_SYNC_SAFETY_GUARD' ? 422 : 400;
+        res.end(JSON.stringify({
+          success: false,
+          code: err.code || 'CATALOG_SYNC_ERROR',
+          error: err.message,
         }));
       }
     });
